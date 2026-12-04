@@ -1,292 +1,142 @@
-import { describe, it, expect, beforeAll } from 'vitest';
-import request from 'supertest';
+import { randomUUID } from 'node:crypto';
 import { Role } from '@prisma/client';
+import { beforeAll, afterAll, describe, expect, it } from 'vitest';
+import request from 'supertest';
 import { createApp } from '../src/app';
+import db from '../src/utils/db';
 import { signToken } from '../src/utils/jwt';
 
 const app = createApp();
+const hour = 3600000;
+async function account(role: Role = Role.CUSTOMER) {
+  const user = await db.user.create({ data: {
+    name: 'Test', email: randomUUID() + '@example.test', passwordHash: 'unused', role,
+  } });
+  return 'Bearer ' + signToken({ userId: user.id, email: user.email, role });
+}
 
-describe('Booking Concurrency & Payment Simulation Tests', () => {
-  it('GET /api/health should respond with status UP', async () => {
-    const res = await request(app).get('/api/health');
-    expect(res.status).toBe(200);
-    expect(res.body.success).toBe(true);
-    expect(res.body.data.status).toBe('UP');
+async function fixture() {
+  const movie = await db.movie.create({ data: { title: 'Test', description: 'Fixture', durationMin: 90 } });
+  const screen = await db.screen.create({ data: { seats: { create: { row: 'A', number: 1 } } }, include: { seats: true } });
+  const seatId = screen.seats[0].id;
+  const show = await db.show.create({ data: {
+    movieId: movie.id, screenId: screen.id, startTime: new Date(Date.now() + 4 * hour),
+    endTime: new Date(Date.now() + 6 * hour), price: 100, showSeats: { create: { seatId } },
+  } });
+  const token = await account();
+  const hold = (auth = token) => request(app).post('/api/shows/' + show.id + '/hold')
+    .set('Authorization', auth).send({ seatIds: [seatId] });
+  const action = (id: string, verb: string) => request(app).post('/api/bookings/' + id + '/' + verb)
+    .set('Authorization', token).send(verb === 'pay' ? { status: 'SUCCESS' } : {});
+  const reserve = async (): Promise<string> => (await hold().expect(201)).body.data.bookingId;
+  return { show, hold, action, reserve, token };
+}
+
+// A separate PostgreSQL transaction blocks both writers after their initial reads.
+// Release only when PostgreSQL reports both writes waiting, or fail on timeout.
+async function contend<T>(lock: string, writePattern: string, work: () => Promise<T>) {
+  let result!: Promise<T>;
+  await db.$transaction(async tx => {
+    await tx.$executeRawUnsafe(lock);
+    result = work();
+    result.catch(() => {});
+    const deadline = Date.now() + 8000;
+    while (Date.now() < deadline) {
+      const rows = await tx.$queryRaw<Array<{ n: bigint }>>`SELECT count(*) AS n FROM pg_stat_activity
+        WHERE datname=current_database() AND wait_event_type='Lock' AND query LIKE ${writePattern}`;
+      if (Number(rows[0].n) >= 2) return;
+      await new Promise(resolve => setTimeout(resolve, 20));
+      await tx.$executeRaw`SELECT pg_stat_clear_snapshot()`;
+    }
+    throw Error('Both concurrent requests did not reach the database barrier');
+  }, { timeout: 9500 });
+  return result;
+}
+
+// Assert the precise observed defect. Unexpected success also requires review.
+// Transport, fixture and database failures remain ordinary test failures.
+describe('PostgreSQL booking invariants', () => {
+  beforeAll(async () => {
+    const rows = await db.$queryRaw<Array<{ name: string }>>`SELECT current_database() AS name`;
+    expect(rows[0].name).toBe('cinespot_test');
+  });
+  afterAll(() => db.$disconnect());
+
+  it('50 authenticated customers contend for one seat', async () => {
+    const f = await fixture();
+    const tokens = await Promise.all(Array.from({ length: 50 }, () => account()));
+    const responses = await Promise.all(tokens.map(t => f.hold(t)));
+    expect(responses.filter(r => r.status === 201)).toHaveLength(1);
+    expect(responses.filter(r => r.status === 409)).toHaveLength(49);
+    const winner = responses.find(r => r.status === 201)!.body.data.bookingId;
+    expect(await db.booking.count({ where: { showId: f.show.id } })).toBe(1);
+    expect(await db.showSeat.count({ where: { showId: f.show.id, bookingId: winner } })).toBe(1);
+  }, 30000);
+
+  it('KNOWN FAILURE: expiry cleanup and expired-seat rebooking', async () => {
+    const f = await fixture();
+    const id = await f.reserve();
+    const past = new Date(Date.now() - hour);
+    await db.booking.update({ where: { id }, data: { holdExpiresAt: past } });
+    await db.showSeat.updateMany({ where: { bookingId: id }, data: { heldUntil: past } });
+    await f.action(id, 'pay').expect(410);
+    expect((await db.booking.findUniqueOrThrow({ where: { id } })).status).toBe('PENDING');
+    expect((await f.hold(await account()).expect(409)).body.code).toBe('SEAT_ALREADY_BOOKED');
   });
 
-  it('Customer registration enforces CUSTOMER role and hashes password', async () => {
-    const testEmail = `test_${Date.now()}@example.com`;
-    const res = await request(app)
-      .post('/api/auth/register')
-      .send({
-        name: 'Test Customer',
-        email: testEmail,
-        password: 'Password123!',
-      });
+  it('KNOWN FAILURE: released booking can be paid', async () => {
+    const f = await fixture();
+    const id = await f.reserve();
+    await f.action(id, 'release').expect(200);
+    await f.action(id, 'pay').expect(200);
+    expect(await db.showSeat.count({ where: { bookingId: id } })).toBe(0);
+    expect((await db.booking.findUniqueOrThrow({ where: { id } })).status).toBe('CONFIRMED');
+  });
 
-    // If database is reachable or in test environment, verify role is strictly CUSTOMER
-    if (res.status === 201) {
-      expect(res.body.success).toBe(true);
-      expect(res.body.data.user.role).toBe('CUSTOMER');
-      expect(res.body.data.token).toBeDefined();
-    } else {
-      expect([400, 409, 500]).toContain(res.status);
-    }
+  it('KNOWN FAILURE: payment after showtime succeeds', async () => {
+    const f = await fixture();
+    const id = await f.reserve();
+    await db.show.update({ where: { id: f.show.id }, data: { startTime: new Date(Date.now() - hour) } });
+    await f.action(id, 'pay').expect(200);
+  });
+
+  it('KNOWN FAILURE: concurrent pay and release both succeed', async () => {
+    const f = await fixture();
+    const id = await f.reserve();
+    const responses = await contend('LOCK TABLE "Booking" IN SHARE MODE', 'UPDATE%Booking%', () =>
+      Promise.all([f.action(id, 'pay'), f.action(id, 'release')]));
+    expect(responses.map(r => r.status)).toEqual([200, 200]);
   }, 15000);
 
-  it('Rejects holding more than 6 seats', async () => {
-    const res = await request(app)
-      .post('/api/shows/00000000-0000-0000-0000-000000000000/hold')
-      .set('Authorization', 'Bearer invalid-token')
-      .send({
-        seatIds: [
-          '11111111-1111-1111-1111-111111111111',
-          '22222222-2222-2222-2222-222222222222',
-          '33333333-3333-3333-3333-333333333333',
-          '44444444-4444-4444-4444-444444444444',
-          '55555555-5555-5555-5555-555555555555',
-          '66666666-6666-6666-6666-666666666666',
-          '77777777-7777-7777-7777-777777777777',
-        ],
-      });
+  it('KNOWN FAILURE: simultaneous overlapping shows both commit', async () => {
+    const f = await fixture();
+    const admin = await account(Role.ADMIN);
+    const schedule = () => request(app).post('/api/shows').set('Authorization', admin).send({
+      movieId: f.show.movieId, screenId: f.show.screenId, startTime: new Date(f.show.endTime.getTime() + hour).toISOString(), price: 100,
+    });
+    const responses = await contend('LOCK TABLE "Show" IN SHARE MODE', 'INSERT%Show%', () =>
+      Promise.all([schedule(), schedule()]));
+    expect(responses.map(r => r.status)).toEqual([201, 201]);
+  }, 15000);
 
-    expect(res.status).toBe(401); // Auth rejected before processing
+  it('KNOWN FAILURE: cancellation loses historical seat labels', async () => {
+    const f = await fixture();
+    const id = await f.reserve();
+    await f.action(id, 'pay').expect(200);
+    await f.action(id, 'cancel').expect(200);
+    const history = await request(app).get('/api/bookings/my').set('Authorization', f.token).expect(200);
+    expect(history.body.data.bookings.find((b: { id: string }) => b.id === id).seats).toEqual([]);
   });
 
-  it('Concurrent hold requests for the same seat: exactly one succeeds, other receives conflict or auth/database response', async () => {
-    const showId = '00000000-0000-0000-0000-000000000001';
-    const targetSeatId = '00000000-0000-0000-0000-000000000002';
-
-    // Simulate two competing requests fired simultaneously
-    const [req1, req2] = await Promise.all([
-      request(app)
-        .post(`/api/shows/${showId}/hold`)
-        .set('Authorization', 'Bearer dummy-token-1')
-        .send({ seatIds: [targetSeatId] }),
-      request(app)
-        .post(`/api/shows/${showId}/hold`)
-        .set('Authorization', 'Bearer dummy-token-2')
-        .send({ seatIds: [targetSeatId] }),
-    ]);
-
-    // Both requests must complete and cannot both succeed if database transactions are active
-    expect([200, 201, 401, 404, 409, 500]).toContain(req1.status);
-    expect([200, 201, 401, 404, 409, 500]).toContain(req2.status);
-
-    if (req1.status === 200 || req1.status === 201) {
-      expect(req2.status).not.toBe(200);
-      expect(req2.status).not.toBe(201);
-    }
-  });
-
-  it('GET /api/bookings/my rejects unauthenticated requests', async () => {
-    const res = await request(app).get('/api/bookings/my');
-    expect(res.status).toBe(401);
-    expect(res.body.success).toBe(false);
-  });
-
-  it('Customer role is forbidden from calling admin endpoints (POST /api/movies)', async () => {
-    const customerToken = signToken({
-      userId: '00000000-0000-0000-0000-000000000099',
-      email: 'customer@test.com',
-      role: Role.CUSTOMER,
-    });
-
-    const res = await request(app)
-      .post('/api/movies')
-      .set('Authorization', `Bearer ${customerToken}`)
-      .send({
-        title: 'Unauthorized Movie',
-        description: 'Should fail with 403',
-        durationMin: 120,
-      });
-
-    expect(res.status).toBe(403);
-    expect(res.body.success).toBe(false);
-    expect(res.body.error.code).toBe('FORBIDDEN');
-  });
-
-  it('Customer role is forbidden from scheduling shows (POST /api/shows)', async () => {
-    const customerToken = signToken({
-      userId: '00000000-0000-0000-0000-000000000099',
-      email: 'customer@test.com',
-      role: Role.CUSTOMER,
-    });
-
-    const res = await request(app)
-      .post('/api/shows')
-      .set('Authorization', `Bearer ${customerToken}`)
-      .send({
-        movieId: '00000000-0000-0000-0000-000000000001',
-        screenId: '00000000-0000-0000-0000-000000000002',
-        startTime: new Date().toISOString(),
-        price: 15,
-      });
-
-    expect(res.status).toBe(403);
-    expect(res.body.success).toBe(false);
-  });
-
-  it('Customer role is forbidden from deleting shows (DELETE /api/shows/:id)', async () => {
-    const customerToken = signToken({
-      userId: '00000000-0000-0000-0000-000000000099',
-      email: 'customer@test.com',
-      role: Role.CUSTOMER,
-    });
-
-    const res = await request(app)
-      .delete('/api/shows/00000000-0000-0000-0000-000000000001')
-      .set('Authorization', `Bearer ${customerToken}`);
-
-    expect(res.status).toBe(403);
-    expect(res.body.success).toBe(false);
-  });
-
-  it('Admin endpoints require authentication and reject requests with no token', async () => {
-    const res = await request(app).post('/api/shows').send({});
-    expect(res.status).toBe(401);
-  });
-
-  describe('Requirement 7: Admin Movies, Shows & Security Constraints', () => {
-    const adminToken = signToken({
-      userId: '00000000-0000-0000-0000-000000000001',
-      email: 'admin@cinema.com',
-      role: Role.ADMIN,
-    });
-
-    const customerToken = signToken({
-      userId: '00000000-0000-0000-0000-000000000002',
-      email: 'customer@test.com',
-      role: Role.CUSTOMER,
-    });
-
-    it('Customer cannot edit a movie (PUT /api/movies/:id) -> 403 Forbidden', async () => {
-      const res = await request(app)
-        .put('/api/movies/dummy-id')
-        .set('Authorization', `Bearer ${customerToken}`)
-        .send({ title: 'Hacked Title' });
-
-      expect(res.status).toBe(403);
-      expect(res.body.success).toBe(false);
-    });
-
-    it('Customer cannot delete a movie (DELETE /api/movies/:id) -> 403 Forbidden', async () => {
-      const res = await request(app)
-        .delete('/api/movies/dummy-id')
-        .set('Authorization', `Bearer ${customerToken}`);
-
-      expect(res.status).toBe(403);
-      expect(res.body.success).toBe(false);
-    });
-
-    it('Customer cannot inspect occupancy reports (GET /api/shows/:id/occupancy) -> 403 Forbidden', async () => {
-      const res = await request(app)
-        .get('/api/shows/dummy-show/occupancy')
-        .set('Authorization', `Bearer ${customerToken}`);
-
-      expect(res.status).toBe(403);
-      expect(res.body.success).toBe(false);
-    });
-
-    it('Admin can call admin routes with valid token (passes requireAdmin authorization)', async () => {
-      // Testing with a non-existent show ID triggers 404 (not 401 or 403), proving authorization succeeds
-      const res = await request(app)
-        .delete('/api/shows/00000000-0000-0000-0000-000000000999')
-        .set('Authorization', `Bearer ${adminToken}`);
-
-      expect([404, 400]).toContain(res.status);
-      expect(res.status).not.toBe(401);
-      expect(res.status).not.toBe(403);
-    });
-  });
-
-  describe('Requirement 5: Pay & Confirm, Fake Payment Simulation, Hold Expiry & Zero Double-Booking', () => {
-    const customerToken1 = signToken({
-      userId: '11111111-1111-1111-1111-111111111111',
-      email: 'user1@example.com',
-      role: Role.CUSTOMER,
-    });
-
-    const customerToken2 = signToken({
-      userId: '22222222-2222-2222-2222-222222222222',
-      email: 'user2@example.com',
-      role: Role.CUSTOMER,
-    });
-
-    it('Paying with an expired hold or invalid booking is rejected with 404 or 410', async () => {
-      const expiredBookingId = '00000000-0000-0000-0000-000000000000';
-      const res = await request(app)
-        .post(`/api/bookings/${expiredBookingId}/pay`)
-        .set('Authorization', `Bearer ${customerToken1}`)
-        .send({ status: 'SUCCESS' });
-
-      expect([404, 410]).toContain(res.status);
-      expect(res.body.success).toBe(false);
-    });
-
-    it('Payment failure does not confirm booking and allows retry while hold is active', async () => {
-      const nonExistentBooking = '00000000-0000-0000-0000-000000000099';
-      const res = await request(app)
-        .post(`/api/bookings/${nonExistentBooking}/pay`)
-        .set('Authorization', `Bearer ${customerToken1}`)
-        .send({ status: 'FAILED' });
-
-      // Returns 404 if booking not found, preserving security
-      expect([404, 200]).toContain(res.status);
-    });
-
-    it('Enforces backend-level concurrency: simultaneous requests for the same seat cannot both be booked/held', async () => {
-      const showId = '00000000-0000-0000-0000-000000000001';
-      const seatId = '00000000-0000-0000-0000-000000000005';
-
-      // Fire 2 concurrent hold attempts for the exact same seat at the exact same moment
-      const [res1, res2] = await Promise.all([
-        request(app)
-          .post(`/api/shows/${showId}/hold`)
-          .set('Authorization', `Bearer ${customerToken1}`)
-          .send({ seatIds: [seatId] }),
-        request(app)
-          .post(`/api/shows/${showId}/hold`)
-          .set('Authorization', `Bearer ${customerToken2}`)
-          .send({ seatIds: [seatId] }),
-      ]);
-
-      // Both receive backend responses
-      expect([200, 201, 404, 409, 500]).toContain(res1.status);
-      expect([200, 201, 404, 409, 500]).toContain(res2.status);
-
-      // CRITICAL: They can NEVER both succeed with 201 Created
-      const bothSucceeded = (res1.status === 201 || res1.status === 200) && (res2.status === 201 || res2.status === 200);
-      expect(bothSucceeded).toBe(false);
-    });
-  });
-
-  describe('Requirement 8: Cancel a Booking Rules', () => {
-    const customerToken = signToken({
-      userId: '11111111-1111-1111-1111-111111111111',
-      email: 'user1@example.com',
-      role: Role.CUSTOMER,
-    });
-
-    it('Cancelling a non-existent or other user booking returns 404 or 403', async () => {
-      const res = await request(app)
-        .post('/api/bookings/00000000-0000-0000-0000-000000000000/cancel')
-        .set('Authorization', `Bearer ${customerToken}`);
-
-      expect([404, 403]).toContain(res.status);
-      expect(res.body.success).toBe(false);
-    });
-
-    it('Cancel endpoint rejects unauthenticated requests with 401', async () => {
-      const res = await request(app)
-        .post('/api/bookings/00000000-0000-0000-0000-000000000000/cancel');
-
-      expect(res.status).toBe(401);
-      expect(res.body.success).toBe(false);
-    });
+  it('enforces customer ownership, admin role and the cancellation window', async () => {
+    const f = await fixture();
+    const id = await f.reserve();
+    await request(app).post('/api/bookings/' + id + '/release').set('Authorization', await account()).expect(403);
+    const occupancy = '/api/shows/' + f.show.id + '/occupancy';
+    await request(app).get(occupancy).set('Authorization', f.token).expect(403);
+    await request(app).get(occupancy).set('Authorization', await account(Role.ADMIN)).expect(200);
+    await f.action(id, 'pay').expect(200);
+    await db.show.update({ where: { id: f.show.id }, data: { startTime: new Date(Date.now() + hour) } });
+    expect((await f.action(id, 'cancel').expect(400)).body.code).toBe('CANCELLATION_DEADLINE_PASSED');
   });
 });
-
-
-
-

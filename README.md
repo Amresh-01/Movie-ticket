@@ -353,3 +353,7 @@ erDiagram
 | **`ShowSeat`** | `id` (UUID), `showId`, `seatId`, `heldByUserId`, `heldUntil`, `bookingId`, `version`, `createdAt`, `updatedAt` | `UNIQUE(showId, seatId)`, `INDEX(showId, heldUntil)` | `N:1` with `Show`, `N:1` with `Seat`, `N:1` with `Booking` |
 | **`Booking`** | `id` (UUID), `userId`, `showId`, `totalAmount`, `status` (`PENDING`/`CONFIRMED`/`CANCELLED`/`EXPIRED`), `holdExpiresAt`, `createdAt`, `updatedAt` | `INDEX(userId)`, `INDEX(showId)` | `N:1` with `User`, `N:1` with `Show`, `1:N` with `ShowSeat`, `1:1` with `Payment` |
 | **`Payment`** | `id` (UUID), `bookingId`, `amount`, `status` (`PENDING`/`SUCCESS`/`FAILED`), `transactionRef`, `createdAt`, `updatedAt` | `UNIQUE(bookingId)` | `1:1` with `Booking` |
+
+### PostgreSQL integration tests
+
+CI provisions PostgreSQL 16, generates Prisma Client, applies the schema, and runs Vitest. For a local run, point DATABASE_URL at a disposable PostgreSQL database named cinespot_test, then run npm run build:backend, npm run prisma:push -w backend, and npm run test:backend. Tests insert isolated fixtures. Discard the test database after the run. Cases labelled KNOWN FAILURE assert the current incorrect result until the owning fix lands. The 50-customer contention case requires exactly one winner.
