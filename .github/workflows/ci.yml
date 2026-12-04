@@ -1,0 +1,31 @@
+name: CineSpot CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: cinespot_test
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 20
+    env:
+      DATABASE_URL: postgresql://postgres:test@localhost:5432/cinespot_test?connection_limit=12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:backend
+      - run: npm exec -w backend -- tsc -p tsconfig.test.json
+      - run: node frontend/node_modules/oxlint/bin/oxlint backend/src backend/tests frontend/src
+      - run: npm run build:frontend
+      - run: npm run prisma:push -w backend
+      - run: npm run test:backend
