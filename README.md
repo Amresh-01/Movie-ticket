@@ -121,7 +121,7 @@ From the repository root:
 npm install
 
 # 2. Push Prisma database schema to PostgreSQL
-npm run prisma:push -w backend
+npm exec -w backend -- prisma migrate deploy
 
 # 3. Seed Screen 1 (80 seats A1-H10), sample movies & shows
 npm run prisma:seed -w backend
@@ -356,4 +356,10 @@ erDiagram
 
 ### PostgreSQL integration tests
 
-CI provisions PostgreSQL 16, generates Prisma Client, applies the schema, and runs Vitest. For a local run, point DATABASE_URL at a disposable PostgreSQL database named cinespot_test, then run npm run build:backend, npm run prisma:push -w backend, and npm run test:backend. Tests insert isolated fixtures. Discard the test database after the run. Cases labelled KNOWN FAILURE assert the current incorrect result until the owning fix lands. The 50-customer contention case requires exactly one winner.
+CI provisions PostgreSQL 16, generates Prisma Client, applies the schema, and runs Vitest. For a local run, point DATABASE_URL at a disposable PostgreSQL database named cinespot_test, then run npm run build:backend, npm exec -w backend -- prisma migrate deploy, and npm run test:backend. Tests insert isolated fixtures. Discard the test database after the run. Cases labelled KNOWN FAILURE assert the current incorrect result until the owning fix lands. The 50-customer contention case requires exactly one winner.
+
+### Booking lifecycle and database upgrade
+
+Apply checked-in migrations before starting this backend. For an existing database created with Prisma db push, back it up, verify its schema matches 0001_baseline, and mark only that baseline applied with prisma migrate resolve --applied 0001_baseline. Stop old writers during the upgrade. The lifecycle migration snapshots linked seats and converts pending bookings according to their deadlines. Labels detached before this migration cannot be reconstructed from the remaining booking rows.
+
+HELD bookings can be confirmed, released or expired. Confirmed bookings can be cancelled. Reads of the seat map, new holds, and a 30-second periodic sweep reclaim expired assignments. Payment clients can send Idempotency-Key to replay a completed attempt for the same booking and outcome.

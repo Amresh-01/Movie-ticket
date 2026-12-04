@@ -1,3 +1,4 @@
+import { expireHolds } from '../src/services/availability';
 import { randomUUID } from 'node:crypto';
 import { Role } from '@prisma/client';
 import { beforeAll, afterAll, describe, expect, it, vi } from 'vitest';
@@ -70,43 +71,66 @@ describe('PostgreSQL booking invariants', () => {
     expect(responses.filter(r => r.status === 409)).toHaveLength(49);
     const winner = responses.find(r => r.status === 201)!.body.data.bookingId;
     expect(await db.booking.count({ where: { showId: f.show.id } })).toBe(1);
-    expect(await db.showSeat.count({ where: { showId: f.show.id, bookingId: winner } })).toBe(1);
+    expect(await db.showSeat.count({ where: { showId: f.show.id, heldBookingId: winner } })).toBe(1);
   }, 30000);
 
-  it('KNOWN FAILURE: expiry cleanup and expired-seat rebooking', async () => {
+  it('expired payment commits cleanup and permits rebooking', async () => {
     const f = await fixture();
     const id = await f.reserve();
     const past = new Date(Date.now() - hour);
     await db.booking.update({ where: { id }, data: { holdExpiresAt: past } });
-    await db.showSeat.updateMany({ where: { bookingId: id }, data: { heldUntil: past } });
+    await db.showSeat.updateMany({ where: { heldBookingId: id }, data: { heldUntil: past } });
     await f.action(id, 'pay').expect(410);
-    expect((await db.booking.findUniqueOrThrow({ where: { id } })).status).toBe('PENDING');
-    expect((await f.hold(await account()).expect(409)).body.code).toBe('SEAT_ALREADY_BOOKED');
+    expect((await db.booking.findUniqueOrThrow({ where: { id } })).status).toBe('EXPIRED');
+    await f.hold(await account()).expect(201);
   });
 
-  it('KNOWN FAILURE: released booking can be paid', async () => {
+  it('released booking cannot be paid', async () => {
     const f = await fixture();
     const id = await f.reserve();
     await f.action(id, 'release').expect(200);
-    await f.action(id, 'pay').expect(200);
+    await f.action(id, 'pay').expect(409);
     expect(await db.showSeat.count({ where: { bookingId: id } })).toBe(0);
-    expect((await db.booking.findUniqueOrThrow({ where: { id } })).status).toBe('CONFIRMED');
+    expect((await db.booking.findUniqueOrThrow({ where: { id } })).status).toBe('RELEASED');
   });
 
-  it('KNOWN FAILURE: payment after showtime succeeds', async () => {
+  it('payment after showtime expires the hold', async () => {
     const f = await fixture();
     const id = await f.reserve();
     await db.show.update({ where: { id: f.show.id }, data: { startTime: new Date(Date.now() - hour) } });
-    await f.action(id, 'pay').expect(200);
+    await f.action(id, 'pay').expect(410);
   });
 
-  it('KNOWN FAILURE: concurrent pay and release both succeed', async () => {
+  it('concurrent pay and release have one winner', async () => {
     const f = await fixture();
     const id = await f.reserve();
-    const responses = await contend('LOCK TABLE "Booking" IN SHARE MODE', 'UPDATE%Booking%', () =>
+    const responses = await contend('LOCK TABLE "Booking" IN EXCLUSIVE MODE', 'SELECT id FROM "Booking"%', () =>
       Promise.all([f.action(id, 'pay'), f.action(id, 'release')]));
-    expect(responses.map(r => r.status)).toEqual([200, 200]);
+    expect(responses.map(r => r.status).sort()).toEqual([200, 409]);
+    const paid = responses[0].status === 200;
+    expect(await db.showSeat.count({ where: { bookingId: id } })).toBe(paid ? 1 : 0);
+    expect(await db.payment.count({ where: { bookingId: id } })).toBe(paid ? 1 : 0);
   }, 15000);
+
+  it('sweepers reclaim abandoned holds concurrently', async () => {
+    const f = await fixture();
+    const id = await f.reserve();
+    await db.booking.update({ where: { id }, data: { holdExpiresAt: new Date(0) } });
+    await Promise.all([expireHolds(f.show.id), expireHolds(f.show.id)]);
+    expect((await db.booking.findUniqueOrThrow({ where: { id } })).status).toBe('EXPIRED');
+    await f.hold().expect(201);
+  });
+
+  it('replays simultaneous payment retries and rejects conflicting key reuse', async () => {
+    const f = await fixture();
+    const id = await f.reserve();
+    const pay = (status: string) => request(app).post('/api/bookings/' + id + '/pay')
+      .set('Authorization', f.token).set('Idempotency-Key', 'attempt-one').send({ status });
+    const results = await Promise.all([pay('SUCCESS').expect(200), pay('SUCCESS').expect(200)]);
+    expect(results[0].body).toEqual(results[1].body);
+    await pay('FAILED').expect(409);
+    expect(await db.payment.count({ where: { bookingId: id } })).toBe(1);
+  });
 
   it('KNOWN FAILURE: simultaneous overlapping shows both commit', async () => {
     const f = await fixture();
@@ -119,13 +143,13 @@ describe('PostgreSQL booking invariants', () => {
     expect(responses.map(r => r.status)).toEqual([201, 201]);
   }, 15000);
 
-  it('KNOWN FAILURE: cancellation loses historical seat labels', async () => {
+  it('cancellation preserves historical seat labels', async () => {
     const f = await fixture();
     const id = await f.reserve();
     await f.action(id, 'pay').expect(200);
     await f.action(id, 'cancel').expect(200);
     const history = await request(app).get('/api/bookings/my').set('Authorization', f.token).expect(200);
-    expect(history.body.data.bookings.find((b: { id: string }) => b.id === id).seats).toEqual([]);
+    expect(history.body.data.bookings.find((b: { id: string }) => b.id === id).seats).toEqual(['A1']);
   });
 
   it.each([

@@ -28,6 +28,7 @@ export const simulatePayment = asyncHandler<AuthenticatedRequest>(async (req: Au
   const result = await BookingService.simulatePayment({
     bookingId,
     userId,
+    key: req.get('Idempotency-Key'),
     paymentStatus,
   });
 

@@ -1,3 +1,4 @@
+import { availability } from '../services/availability';
 import { Request, Response } from 'express';
 import prisma from '../utils/db';
 import { asyncHandler } from '../utils/asyncHandler';
@@ -38,9 +39,7 @@ export const getMovies = asyncHandler(async (req: Request, res: Response) => {
     ...movie,
     shows: movie.shows.map((show) => {
       const availableSeatsCount = show.showSeats.filter((seat) => {
-        const isBooked = seat.bookingId !== null;
-        const isHeld = seat.heldUntil && seat.heldUntil > now;
-        return !isBooked && !isHeld;
+        return availability(seat, now) === 'AVAILABLE';
       }).length;
 
       const { showSeats, ...showRest } = show;
@@ -91,9 +90,7 @@ export const getMovieById = asyncHandler(async (req: Request, res: Response) => 
     ...movie,
     shows: movie.shows.map((show) => {
       const availableSeatsCount = show.showSeats.filter((seat) => {
-        const isBooked = seat.bookingId !== null;
-        const isHeld = seat.heldUntil && seat.heldUntil > now;
-        return !isBooked && !isHeld;
+        return availability(seat, now) === 'AVAILABLE';
       }).length;
 
       const { showSeats, ...showRest } = show;

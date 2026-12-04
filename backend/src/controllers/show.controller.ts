@@ -1,3 +1,4 @@
+import { availability, expireHolds } from '../services/availability';
 import { Request, Response } from 'express';
 import prisma from '../utils/db';
 import { asyncHandler } from '../utils/asyncHandler';
@@ -28,6 +29,7 @@ export const getShowById = asyncHandler(async (req: Request, res: Response) => {
 
 export const getShowSeats = asyncHandler<AuthenticatedRequest>(async (req: AuthenticatedRequest, res: Response) => {
   const { id } = req.params;
+  await expireHolds(id);
   const currentUserId = req.user?.userId;
   const now = new Date();
 
@@ -62,9 +64,9 @@ export const getShowSeats = asyncHandler<AuthenticatedRequest>(async (req: Authe
     let status: 'AVAILABLE' | 'HELD' | 'HELD_BY_YOU' | 'BOOKED' = 'AVAILABLE';
     let holdExpiresInSeconds: number | null = null;
 
-    if (item.booking && item.booking.status === 'CONFIRMED') {
+    if (availability(item, now) === 'BOOKED') {
       status = 'BOOKED';
-    } else if (item.heldUntil && item.heldUntil > now) {
+    } else if (item.heldUntil && availability(item, now) === 'HELD') {
       if (currentUserId && item.heldByUserId === currentUserId) {
         status = 'HELD_BY_YOU';
       } else {
@@ -206,9 +208,9 @@ export const getShowOccupancy = asyncHandler(async (req: Request, res: Response)
   let availableCount = 0;
 
   for (const seat of show.showSeats) {
-    if (seat.booking?.status === 'CONFIRMED') {
+    if (availability(seat, now) === 'BOOKED') {
       bookedCount++;
-    } else if (seat.heldUntil && seat.heldUntil > now) {
+    } else if (availability(seat, now) === 'HELD') {
       heldCount++;
     } else {
       availableCount++;

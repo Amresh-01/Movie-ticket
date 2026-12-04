@@ -1,3 +1,4 @@
+import { availability, expire, expireHolds, lockBooking } from './availability';
 import { BookingStatus, PaymentStatus } from '@prisma/client';
 import prisma from '../utils/db';
 import { ApiError } from '../utils/ApiError';
@@ -13,15 +14,12 @@ export interface HoldSeatsParams {
 export interface SimulatePaymentParams {
   bookingId: string;
   userId: string;
+  key?: string;
   paymentStatus: 'SUCCESS' | 'FAILED';
 }
 
 export class BookingService {
-  /**
-   * Atomically holds 1 to 6 seats for a show for 5 minutes.
-   * Uses PostgreSQL pessimistic row locking (FOR UPDATE) in deterministic seat ID order
-   * to guarantee zero race conditions and eliminate deadlock.
-   */
+
   static async holdSeats({ showId, userId, seatIds }: HoldSeatsParams) {
     if (seatIds.length < 1 || seatIds.length > 6) {
       throw new ApiError(400, 'You can hold between 1 and 6 seats', [], 'INVALID_SEAT_COUNT');
@@ -45,11 +43,9 @@ export class BookingService {
       throw new ApiError(400, 'Cannot book seats for a show that has already started', [], 'SHOW_ALREADY_STARTED');
     }
 
+    await expireHolds(showId);
     return await prisma.$transaction(
       async (tx) => {
-        const now = new Date();
-        const holdExpiresAt = new Date(now.getTime() + HOLD_DURATION_MINUTES * 60000);
-
         const lockedShowSeats: Array<{
           id: string;
           showId: string;
@@ -70,15 +66,17 @@ export class BookingService {
           throw new ApiError(404, 'One or more selected seats do not exist for this show', [], 'SEAT_NOT_FOUND');
         }
 
+        const now = new Date();
+        if (now >= show.startTime) throw new ApiError(400, 'Show has started', [], 'SHOW_ALREADY_STARTED');
+        const holdExpiresAt = new Date(Math.min(show.startTime.getTime(), now.getTime() + HOLD_DURATION_MINUTES * 60000));
         for (const seat of lockedShowSeats) {
-          const isHeld = seat.heldUntil && seat.heldUntil > now;
-          const isConfirmed = seat.bookingId !== null;
+          const state = availability(seat, now);
 
-          if (isConfirmed) {
+          if (state === 'BOOKED') {
             throw new ApiError(409, 'One or more selected seats are already booked', [], 'SEAT_ALREADY_BOOKED');
           }
 
-          if (isHeld && seat.heldByUserId !== userId) {
+          if (state === 'HELD') {
             throw new ApiError(409, 'One or more selected seats are currently held by another user', [], 'SEAT_CURRENTLY_HELD');
           }
         }
@@ -90,7 +88,7 @@ export class BookingService {
             userId,
             showId,
             totalAmount,
-            status: BookingStatus.PENDING,
+            status: BookingStatus.HELD,
             holdExpiresAt,
           },
         });
@@ -101,10 +99,14 @@ export class BookingService {
           data: {
             heldByUserId: userId,
             heldUntil: holdExpiresAt,
-            bookingId: booking.id,
+            heldBookingId: booking.id,
           },
         });
 
+        const seats = await tx.seat.findMany({ where: { id: { in: sortedSeatIds } } });
+        await tx.bookingSeat.createMany({ data: seats.map(seat => ({
+          bookingId: booking.id, seatId: seat.id, label: seat.row + seat.number,
+        })) });
         return {
           bookingId: booking.id,
           showId: show.id,
@@ -112,7 +114,7 @@ export class BookingService {
           totalAmount,
           seatCount: sortedSeatIds.length,
           holdExpiresAt,
-          expiresInSeconds: HOLD_DURATION_MINUTES * 60,
+          expiresInSeconds: Math.floor((holdExpiresAt.getTime() - now.getTime()) / 1000),
         };
       },
       {
@@ -121,129 +123,56 @@ export class BookingService {
     );
   }
 
-  static async simulatePayment({ bookingId, userId, paymentStatus }: SimulatePaymentParams) {
-    return await prisma.$transaction(
-      async (tx) => {
-        const now = new Date();
-
-        const booking = await tx.booking.findUnique({
-          where: { id: bookingId },
-          include: {
-            show: {
-              include: { movie: true },
-            },
-            seats: {
-              include: { seat: true },
-            },
-            payment: true,
-          },
-        });
-
-        if (!booking) {
-          throw new ApiError(404, 'Booking not found', [], 'BOOKING_NOT_FOUND');
+  static async simulatePayment({ bookingId, userId, paymentStatus, key }: SimulatePaymentParams) {
+    if (key !== undefined && (!key.trim() || key.length > 200)) throw new ApiError(400, 'Invalid idempotency key');
+    const receipt = await prisma.$transaction(async tx => {
+      await lockBooking(tx, bookingId);
+      const booking = await tx.booking.findUnique({ where: { id: bookingId }, include: {
+        show: { include: { movie: true } }, snapshots: true,
+      } });
+      if (!booking) throw new ApiError(404, 'Booking not found', [], 'BOOKING_NOT_FOUND');
+      if (booking.userId !== userId) throw new ApiError(403, 'Forbidden', [], 'FORBIDDEN');
+      if (key) {
+        const attempt = await tx.paymentAttempt.findUnique({ where: { bookingId_key: { bookingId, key } } });
+        if (attempt) {
+          if (attempt.outcome !== paymentStatus) throw new ApiError(409, 'Key already used for another outcome');
+          return attempt.receipt;
         }
-
-        if (booking.userId !== userId) {
-          throw new ApiError(403, 'Forbidden: Access to this booking is denied', [], 'FORBIDDEN');
-        }
-
-        if (booking.status === BookingStatus.CONFIRMED) {
-          throw new ApiError(400, 'This booking has already been confirmed', [], 'ALREADY_CONFIRMED');
-        }
-
-        if (booking.holdExpiresAt <= now || booking.status === BookingStatus.EXPIRED) {
-          await tx.booking.update({
-            where: { id: bookingId },
-            data: { status: BookingStatus.EXPIRED },
-          });
-
-          await tx.showSeat.updateMany({
-            where: { bookingId: booking.id },
-            data: {
-              heldByUserId: null,
-              heldUntil: null,
-              bookingId: null,
-            },
-          });
-
-          throw new ApiError(410, 'Seat hold has expired. Please select seats again.', [], 'HOLD_EXPIRED');
-        }
-
-        if (paymentStatus === 'FAILED') {
-          if (booking.payment) {
-            await tx.payment.update({
-              where: { id: booking.payment.id },
-              data: { status: PaymentStatus.FAILED },
-            });
-          } else {
-            await tx.payment.create({
-              data: {
-                bookingId: booking.id,
-                amount: booking.totalAmount,
-                status: PaymentStatus.FAILED,
-                transactionRef: `FAILED_${Date.now()}`,
-              },
-            });
-          }
-
-          const remainingSeconds = Math.max(0, Math.floor((booking.holdExpiresAt.getTime() - now.getTime()) / 1000));
-
-          return {
-            bookingId: booking.id,
-            status: 'PAYMENT_FAILED',
-            message: 'Payment simulation failed. Your seat hold remains active so you can retry before it expires.',
-            holdExpiresAt: booking.holdExpiresAt,
-            remainingSeconds,
-          };
-        }
-
-        if (booking.payment) {
-          await tx.payment.update({
-            where: { id: booking.payment.id },
-            data: {
-              status: PaymentStatus.SUCCESS,
-              transactionRef: `TXN_${Date.now()}`,
-            },
-          });
-        } else {
-          await tx.payment.create({
-            data: {
-              bookingId: booking.id,
-              amount: booking.totalAmount,
-              status: PaymentStatus.SUCCESS,
-              transactionRef: `TXN_${Date.now()}`,
-            },
-          });
-        }
-
-        const confirmedBooking = await tx.booking.update({
-          where: { id: booking.id },
-          data: { status: BookingStatus.CONFIRMED },
-        });
-
-        await tx.showSeat.updateMany({
-          where: { bookingId: booking.id },
-          data: { heldUntil: null },
-        });
-
-        return {
-          bookingId: confirmedBooking.id,
-          status: 'CONFIRMED',
-          totalAmount: confirmedBooking.totalAmount,
-          movieTitle: booking.show.movie.title,
-          startTime: booking.show.startTime,
-          seats: booking.seats.map((s) => `${s.seat.row}${s.seat.number}`),
-          confirmedAt: confirmedBooking.updatedAt,
-        };
-      },
-      {
-        timeout: 10000,
       }
-    );
+      const now = new Date();
+      if (booking.status === 'EXPIRED') return null;
+      if (booking.status !== 'HELD') throw new ApiError(409, 'Booking is no longer held', [], 'INVALID_BOOKING_STATUS');
+      if (booking.holdExpiresAt <= now || booking.show.startTime <= now) {
+        await expire(tx, bookingId);
+        return null;
+      }
+      const payment = { status: PaymentStatus[paymentStatus], transactionRef: crypto.randomUUID() };
+      await tx.payment.upsert({ where: { bookingId }, update: payment, create: {
+        ...payment, bookingId, amount: booking.totalAmount,
+      } });
+      if (paymentStatus === 'SUCCESS') {
+        const seats = await tx.showSeat.updateMany({
+          where: { heldBookingId: bookingId }, data: { bookingId, heldBookingId: null, heldByUserId: null, heldUntil: null },
+        });
+        if (!seats.count || seats.count !== booking.snapshots.length) throw new ApiError(409, 'Seat ownership changed');
+        await tx.booking.update({ where: { id: bookingId, status: 'HELD' }, data: { status: 'CONFIRMED' } });
+      }
+      const result = paymentStatus === 'SUCCESS' ? {
+        bookingId, status: 'CONFIRMED', movieTitle: booking.show.movie.title,
+        seats: booking.snapshots.map(s => s.label), totalAmount: booking.totalAmount.toString(),
+        startTime: booking.show.startTime.toISOString(), confirmedAt: now.toISOString(),
+      } : { bookingId, status: 'PAYMENT_FAILED', message: 'Payment failed. Retry before the hold expires.',
+        holdExpiresAt: booking.holdExpiresAt.toISOString(), remainingSeconds: Math.floor((booking.holdExpiresAt.getTime()-now.getTime())/1000) };
+      if (key) await tx.paymentAttempt.create({ data: { bookingId, key, outcome: paymentStatus, receipt: JSON.parse(JSON.stringify(result)) } });
+      return result;
+    });
+    if (!receipt) throw new ApiError(410, 'Seat hold expired', [], 'HOLD_EXPIRED');
+    return receipt;
   }
 
   static async releaseHold(bookingId: string, userId: string) {
     return await prisma.$transaction(async (tx) => {
+      await lockBooking(tx, bookingId);
       const booking = await tx.booking.findUnique({
         where: { id: bookingId },
       });
@@ -256,18 +185,19 @@ export class BookingService {
         throw new ApiError(403, 'Forbidden: Access denied', [], 'FORBIDDEN');
       }
 
-      if (booking.status === BookingStatus.CONFIRMED) {
-        throw new ApiError(400, 'Cannot release a confirmed booking', [], 'ALREADY_CONFIRMED');
+      if (booking.status !== BookingStatus.HELD) {
+        throw new ApiError(409, 'Booking is no longer held', [], 'INVALID_BOOKING_STATUS');
       }
 
       await tx.booking.update({
-        where: { id: bookingId },
-        data: { status: BookingStatus.CANCELLED },
+        where: { id: bookingId, status: 'HELD' },
+        data: { status: booking.holdExpiresAt <= new Date() ? 'EXPIRED' : 'RELEASED' },
       });
 
       await tx.showSeat.updateMany({
-        where: { bookingId },
+        where: { heldBookingId: bookingId },
         data: {
+          heldBookingId: null,
           heldByUserId: null,
           heldUntil: null,
           bookingId: null,
@@ -280,6 +210,7 @@ export class BookingService {
 
   static async cancelBooking(bookingId: string, userId: string) {
     return await prisma.$transaction(async (tx) => {
+      await lockBooking(tx, bookingId);
       const now = new Date();
       const booking = await tx.booking.findUnique({
         where: { id: bookingId },
@@ -315,7 +246,7 @@ export class BookingService {
 
       // Mark booking as CANCELLED
       const updatedBooking = await tx.booking.update({
-        where: { id: bookingId },
+        where: { id: bookingId, status: 'CONFIRMED' },
         data: { status: BookingStatus.CANCELLED },
       });
 
@@ -348,11 +279,7 @@ export class BookingService {
             screen: true,
           },
         },
-        seats: {
-          include: {
-            seat: true,
-          },
-        },
+        snapshots: true,
         payment: true,
       },
     });
@@ -373,7 +300,7 @@ export class BookingService {
       totalAmount: b.totalAmount,
       status: b.status,
       holdExpiresAt: b.holdExpiresAt,
-      seats: b.seats.map((s) => `${s.seat.row}${s.seat.number}`),
+      seats: b.snapshots.map(s => s.label),
       paymentStatus: b.payment?.status || 'NONE',
       createdAt: b.createdAt,
       canCancel:

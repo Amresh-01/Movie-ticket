@@ -147,6 +147,7 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
 
     const res = await apiRequest<{ booking: BookingReceipt }>(`/bookings/${activeBookingId}/simulate-payment`, {
       method: 'POST',
+      headers: { 'Idempotency-Key': activeBookingId + '-SUCCESS' },
       body: JSON.stringify({ status: 'SUCCESS' }),
     });
 
@@ -167,6 +168,7 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
 
     const res = await apiRequest(`/bookings/${activeBookingId}/simulate-payment`, {
       method: 'POST',
+      headers: { 'Idempotency-Key': activeBookingId + '-FAILED' },
       body: JSON.stringify({ status: 'FAILED' }),
     });
 

@@ -88,7 +88,7 @@ export const MyBookingsPage: React.FC<MyBookingsPageProps> = ({
             <XCircle size={12} /> CANCELLED
           </span>
         );
-      case 'PENDING':
+      case 'HELD':
         return (
           <span className="badge" style={{ background: 'rgba(244, 183, 64, 0.15)', color: '#F4B740', border: '1px solid rgba(244, 183, 64, 0.3)' }}>
             <AlertCircle size={12} /> PENDING HOLD

@@ -62,7 +62,7 @@ export interface BookingReceipt {
   screenName: string;
   startTime: string;
   totalAmount: string | number;
-  status: 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'EXPIRED';
+  status: 'HELD' | 'RELEASED' | 'CONFIRMED' | 'CANCELLED' | 'EXPIRED';
   holdExpiresAt: string;
   seats: string[];
   paymentStatus: string;
