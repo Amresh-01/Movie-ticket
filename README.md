@@ -363,3 +363,14 @@ CI provisions PostgreSQL 16, generates Prisma Client, applies the schema, and ru
 Apply checked-in migrations before starting this backend. For an existing database created with Prisma db push, back it up, verify its schema matches 0001_baseline, and mark only that baseline applied with prisma migrate resolve --applied 0001_baseline. Stop old writers during the upgrade. The lifecycle migration snapshots linked seats and converts pending bookings according to their deadlines. Labels detached before this migration cannot be reconstructed from the remaining booking rows.
 
 HELD bookings can be confirmed, released or expired. Confirmed bookings can be cancelled. Reads of the seat map, new holds, and a 30-second periodic sweep reclaim expired assignments. Payment clients can send Idempotency-Key to replay a completed attempt for the same booking and outcome.
+
+### Scheduling and venue time
+
+The admin form sends the selected screen, local wall time and its configured IANA zone. The API rejects ambiguous or skipped local times. Existing API callers may still send an absolute UTC startTime. PostgreSQL enforces one show per screen over the half-open interval from start to end, including the 15-minute cleaning period.
+
+Before applying 0003_screen_schedule, verify legacy timestamps represent UTC and confirm each venue zone. Existing screens default to Asia/Kolkata. The migration requires btree_gist and rolls back if existing shows overlap. Review conflicting show IDs before rescheduling:
+```sql
+SELECT a.id, b.id, a."screenId"
+FROM "Show" a JOIN "Show" b ON a."screenId" = b."screenId" AND a.id < b.id
+WHERE a."startTime" < b."endTime" AND b."startTime" < a."endTime";
+```

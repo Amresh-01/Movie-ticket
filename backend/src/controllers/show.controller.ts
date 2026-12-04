@@ -1,3 +1,5 @@
+import { Temporal } from '@js-temporal/polyfill';
+import { randomUUID } from 'node:crypto';
 import { availability, expireHolds } from '../services/availability';
 import { Request, Response } from 'express';
 import prisma from '../utils/db';
@@ -105,8 +107,13 @@ export const getShowSeats = asyncHandler<AuthenticatedRequest>(async (req: Authe
   );
 });
 
+export const listScreens = asyncHandler(async (_req: Request, res: Response) => {
+  const screens = await prisma.screen.findMany({ select: { id: true, name: true, timeZone: true }, orderBy: { name: 'asc' } });
+  res.json(new ApiResponse(200, { screens }, 'Screens retrieved'));
+});
+
 export const createShow = asyncHandler(async (req: Request, res: Response) => {
-  const { movieId, screenId, startTime, price } = req.body;
+  const { movieId, screenId, startTime, wallTime, timeZone, price } = req.body;
 
   const movie = await prisma.movie.findUnique({
     where: { id: movieId },
@@ -127,48 +134,31 @@ export const createShow = asyncHandler(async (req: Request, res: Response) => {
     throw new ApiError(404, 'Screen not found', [], 'SCREEN_NOT_FOUND');
   }
 
-  const startDateTime = new Date(startTime);
+  let startDateTime: Date;
+  if (wallTime) {
+    if (timeZone !== screen.timeZone) throw new ApiError(400, 'Screen time zone mismatch', [], 'INVALID_TIME_ZONE');
+    try {
+      const local = Temporal.PlainDateTime.from(wallTime);
+      startDateTime = new Date(local.toZonedDateTime(timeZone, { disambiguation: 'reject' }).epochMilliseconds);
+    } catch {
+      throw new ApiError(400, 'Invalid or ambiguous venue time', [], 'INVALID_VENUE_TIME');
+    }
+  } else {
+    startDateTime = new Date(startTime);
+  }
+  if (startDateTime <= new Date()) throw new ApiError(400, 'Show must start in the future', [], 'SHOW_IN_PAST');
   const totalDurationMinutes = movie.durationMin + CLEANING_BUFFER_MINUTES;
   const endDateTime = new Date(startDateTime.getTime() + totalDurationMinutes * 60000);
 
-  // Overlap Detection on the same screen:
-  const overlappingShow = await prisma.show.findFirst({
-    where: {
-      screenId,
-      startTime: {
-        lt: endDateTime,
-      },
-      endTime: {
-        gt: startDateTime,
-      },
-    },
-    include: {
-      movie: {
-        select: { title: true },
-      },
-    },
-  });
-
-  if (overlappingShow) {
-    throw new ApiError(
-      409,
-      `Show overlaps with existing show for '${overlappingShow.movie.title}' from ${overlappingShow.startTime.toISOString()} to ${overlappingShow.endTime.toISOString()}`,
-      [],
-      'SHOW_SCHEDULE_CONFLICT'
-    );
-  }
-
-  // Create the show and immediately initialize 80 ShowSeats
   const createdShow = await prisma.$transaction(async (tx) => {
-    const show = await tx.show.create({
-      data: {
-        movieId,
-        screenId,
-        startTime: startDateTime,
-        endTime: endDateTime,
-        price,
-      },
-    });
+    const id = randomUUID();
+    const inserted = await tx.$executeRaw`
+      INSERT INTO "Show" (id, "movieId", "screenId", "startTime", "endTime", price, "updatedAt")
+      VALUES (${id}, ${movieId}, ${screenId}, ${startDateTime}, ${endDateTime}, ${price}, CURRENT_TIMESTAMP)
+      ON CONFLICT ON CONSTRAINT screen_schedule_exclusion DO NOTHING
+    `;
+    if (!inserted) throw new ApiError(409, 'Screen is occupied during this interval', [], 'SHOW_SCHEDULE_CONFLICT');
+    const show = await tx.show.findUniqueOrThrow({ where: { id } });
 
     await tx.showSeat.createMany({
       data: screen.seats.map((seat) => ({
@@ -180,7 +170,7 @@ export const createShow = asyncHandler(async (req: Request, res: Response) => {
     return show;
   });
 
-  res.status(201).json(new ApiResponse(201, { show: createdShow }, 'Show created successfully with 80 seats'));
+  res.status(201).json(new ApiResponse(201, { show: createdShow }, 'Show created successfully'));
 });
 
 export const getShowOccupancy = asyncHandler(async (req: Request, res: Response) => {

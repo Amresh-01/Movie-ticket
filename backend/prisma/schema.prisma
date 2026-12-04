@@ -55,6 +55,7 @@ model Movie {
 }
 
 model Screen {
+  timeZone String @default("Asia/Kolkata")
   id    String @id @default(uuid())
   name  String @default("Screen 1")
   seats Seat[]
@@ -79,8 +80,8 @@ model Show {
   movie     Movie      @relation(fields: [movieId], references: [id], onDelete: Restrict)
   screenId  String
   screen    Screen     @relation(fields: [screenId], references: [id], onDelete: Cascade)
-  startTime DateTime
-  endTime   DateTime
+  startTime DateTime @db.Timestamptz(3)
+  endTime   DateTime @db.Timestamptz(3)
   price     Decimal    @db.Decimal(10, 2)
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt

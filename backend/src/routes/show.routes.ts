@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import {
+  listScreens,
   getShowById,
   getShowSeats,
   createShow,
@@ -12,6 +13,7 @@ import { createShowSchema } from '../validators';
 
 const router = Router();
 
+router.get('/screens', authenticate, requireAdmin, listScreens);
 router.get('/:id', getShowById);
 router.get('/:id/seats', (req, res, next) => {
   const authHeader = req.headers.authorization;

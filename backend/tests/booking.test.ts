@@ -132,16 +132,47 @@ describe('PostgreSQL booking invariants', () => {
     expect(await db.payment.count({ where: { bookingId: id } })).toBe(1);
   });
 
-  it('KNOWN FAILURE: simultaneous overlapping shows both commit', async () => {
+  it('simultaneous overlapping shows have exactly one winner', async () => {
     const f = await fixture();
     const admin = await account(Role.ADMIN);
     const schedule = () => request(app).post('/api/shows').set('Authorization', admin).send({
       movieId: f.show.movieId, screenId: f.show.screenId, startTime: new Date(f.show.endTime.getTime() + hour).toISOString(), price: 100,
     });
-    const responses = await contend('LOCK TABLE "Show" IN SHARE MODE', 'INSERT%Show%', () =>
+    const responses = await contend('LOCK TABLE "Show" IN SHARE MODE', '%INSERT INTO "Show"%', () =>
       Promise.all([schedule(), schedule()]));
-    expect(responses.map(r => r.status)).toEqual([201, 201]);
+    expect(responses.map(r => r.status).sort()).toEqual([201, 409]);
+    expect(responses.find(r => r.status === 409)!.body.code).toBe('SHOW_SCHEDULE_CONFLICT');
+    expect(await db.show.count({ where: { screenId: f.show.screenId } })).toBe(2);
   }, 15000);
+
+  it('schedules at the cleaning boundary and allows simultaneous shows on different screens', async () => {
+    const f = await fixture();
+    const admin = await account(Role.ADMIN);
+    const other = await db.screen.create({ data: {} });
+    const startTime = f.show.endTime.toISOString();
+    for (const screenId of [f.show.screenId, other.id]) {
+      await request(app).post('/api/shows').set('Authorization', admin)
+        .send({ screenId, movieId: f.show.movieId, startTime, price: 100 }).expect(201);
+    }
+  });
+
+  it('interprets wall time in the configured venue zone and rejects DST gaps and folds', async () => {
+    const f = await fixture();
+    const admin = await account(Role.ADMIN);
+    const screen = await db.screen.create({ data: { timeZone: 'America/New_York' } });
+    const schedule = (wallTime: string, timeZone = screen.timeZone) =>
+      request(app).post('/api/shows').set('Authorization', admin)
+        .send({ movieId: f.show.movieId, screenId: screen.id, wallTime, timeZone, price: 100 });
+    const year = new Date().getUTCFullYear() + 1;
+    const firstSunday = (month: number) => 1 + (7 - new Date(Date.UTC(year, month, 1)).getUTCDay()) % 7;
+    const spring = String(firstSunday(2) + 7).padStart(2, '0');
+    const autumn = String(firstSunday(10)).padStart(2, '0');
+    expect((await schedule(year + '-03-' + spring + 'T02:30').expect(400)).body.code).toBe('INVALID_VENUE_TIME');
+    expect((await schedule(year + '-11-' + autumn + 'T01:30').expect(400)).body.code).toBe('INVALID_VENUE_TIME');
+    await schedule(year + '-01-15T19:30', 'Asia/Kolkata').expect(400);
+    const result = await schedule(year + '-01-15T19:30').expect(201);
+    expect(result.body.data.show.startTime).toBe(year + '-01-16T00:30:00.000Z');
+  });
 
   it('cancellation preserves historical seat labels', async () => {
     const f = await fixture();

@@ -23,9 +23,12 @@ export const updateMovieSchema = createMovieSchema.partial();
 export const createShowSchema = z.object({
   movieId: z.string().uuid('Invalid movie ID'),
   screenId: z.string().uuid('Invalid screen ID'),
-  startTime: z.string().datetime('startTime must be an ISO 8601 date string'),
+  startTime: z.string().datetime().optional(),
+  wallTime: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/).optional(),
+  timeZone: z.string().min(1).optional(),
   price: z.number().positive('Price must be greater than zero'),
-});
+}).refine(v => v.startTime ? !v.wallTime && !v.timeZone : Boolean(v.wallTime && v.timeZone),
+  'Supply either startTime in UTC or wallTime and timeZone');
 
 export const holdSeatsSchema = z.object({
   seatIds: z

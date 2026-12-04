@@ -5,6 +5,8 @@ import { ShieldCheck, Plus, Calendar, Film, BarChart3, Trash2, Edit2, X, Lock } 
 import { useAuth } from '../context/AuthContext';
 import { SeatMap } from '../components/SeatMap';
 
+interface ScreenOption { id: string; name: string; timeZone: string }
+
 interface BookingRecord {
   id: string;
   customerName: string;
@@ -32,6 +34,19 @@ export const AdminDashboard: React.FC = () => {
   const [movies, setMovies] = useState<Movie[]>([]);
   const [selectedShowId, setSelectedShowId] = useState<string | null>(null);
   const [occupancy, setOccupancy] = useState<OccupancyData | null>(null);
+
+  const [screens, setScreens] = useState<ScreenOption[]>([]);
+  const [screenId, setScreenId] = useState('');
+  const screen = screens.find(item => item.id === screenId);
+  useEffect(() => {
+    if (user?.role !== 'ADMIN') return;
+    void apiRequest<{ screens: ScreenOption[] }>('/shows/screens').then(res => {
+      if (res.success && res.data) {
+        setScreens(res.data.screens);
+        setScreenId(res.data.screens[0]?.id ?? '');
+      } else setFormFeedback({ message: 'Could not load screens', isError: true });
+    });
+  }, [user?.role]);
 
   // New Show Form State
   const [showMovieId, setShowMovieId] = useState<string>('');
@@ -74,25 +89,27 @@ export const AdminDashboard: React.FC = () => {
 
   const handleCreateShow = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!screen) return;
     setFormFeedback(null);
 
     const res = await apiRequest('/shows', {
       method: 'POST',
       body: JSON.stringify({
         movieId: showMovieId,
-        screenId: movies[0]?.shows?.[0]?.screenId || 'screen-1-id',
-        startTime: new Date(showStartTime).toISOString(),
+        screenId,
+        wallTime: showStartTime,
+        timeZone: screen.timeZone,
         price: Number(showPrice),
       }),
     });
 
     if (res.success) {
-      setFormFeedback({ message: 'Show created successfully with 80 seats!', isError: false });
+      setFormFeedback({ message: 'Show created successfully', isError: false });
       setShowStartTime('');
       fetchMovies();
     } else {
       setFormFeedback({
-        message: res.error?.message || 'Failed to create show. Overlap detected.',
+        message: res.error?.message || (res as { message?: string }).message || 'Failed to create show.',
         isError: true,
       });
     }
@@ -383,10 +400,16 @@ export const AdminDashboard: React.FC = () => {
 
             <div>
               <label style={{ display: 'block', fontSize: '0.8rem', color: '#cbd5e1', marginBottom: '4px' }}>
-                Start Date & Time
+                Screen
+                <select required value={screenId} onChange={e => setScreenId(e.target.value)}>
+                  {screens.map(s => <option key={s.id} value={s.id}>{s.name} ({s.timeZone})</option>)}
+                </select>
+              </label>
+              <label htmlFor="venue-start">
+                Start date and time ({screen?.timeZone ?? 'venue time'})
               </label>
               <input
-                type="datetime-local"
+                id="venue-start" type="datetime-local"
                 required
                 value={showStartTime}
                 onChange={(e) => setShowStartTime(e.target.value)}

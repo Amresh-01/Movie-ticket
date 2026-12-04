@@ -29,4 +29,5 @@ jobs:
       - run: npm run build:frontend
       - run: npm exec -w backend -- prisma migrate deploy
       - run: psql postgresql://postgres:test@localhost:5432/cinespot_test -f backend/tests/lifecycle-migration.sql
+      - run: psql postgresql://postgres:test@localhost:5432/cinespot_test -f backend/tests/schedule-migration.sql
       - run: npm run test:backend
