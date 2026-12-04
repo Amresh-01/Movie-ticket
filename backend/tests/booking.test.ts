@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Role } from '@prisma/client';
-import { beforeAll, afterAll, describe, expect, it } from 'vitest';
+import { beforeAll, afterAll, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app';
 import db from '../src/utils/db';
@@ -128,6 +128,23 @@ describe('PostgreSQL booking invariants', () => {
     expect(history.body.data.bookings.find((b: { id: string }) => b.id === id).seats).toEqual([]);
   });
 
+  it.each([
+    { offset: 0, status: 200 },
+    { offset: -1, status: 400 },
+  ])('cancellation two hours before showtime, offset $offset ms', async ({ offset, status }) => {
+    const f = await fixture();
+    const id = await f.reserve();
+    await f.action(id, 'pay').expect(200);
+    const now = Date.now();
+    await db.show.update({ where: { id: f.show.id }, data: { startTime: new Date(now + 2 * hour + offset) } });
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(now);
+      await f.action(id, 'cancel').expect(status);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it('enforces customer ownership, admin role and the cancellation window', async () => {
     const f = await fixture();
     const id = await f.reserve();
