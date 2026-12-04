@@ -24,6 +24,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build:backend
+      - run: npm exec -w backend -- tsc -p tsconfig.test.json
       - run: node frontend/node_modules/oxlint/bin/oxlint backend/src backend/tests frontend/src
       - run: npm run build:frontend
       - run: npm run prisma:push -w backend
