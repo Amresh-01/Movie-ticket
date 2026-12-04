@@ -14,7 +14,6 @@
 |---|---|---|
 | **GitHub Repo** | [https://github.com/Amresh-01/Movie-ticket](https://github.com/Amresh-01/Movie-ticket) (Commit history preserved incrementally) | ✅ Complete |
 | **Live Link** | Backend API deployed on Render: `https://movie-ticket-backend-6vu0.onrender.com` | ✅ Active |
-| **Test Logins** | **Admin:** `admin@cinema.com` / `Admin@12345Password!`<br>**Customer:** `customer@test.com` / `Customer@12345Password!` | ✅ Seeded |
 | **Finished Flows** | **All 10 Flows Completed (Flows 1 through 10)**. Nothing is missing or broken. | ✅ 10/10 Finished |
 | **Double-Booking Proof** | Automated concurrency test in `backend/tests/booking.test.ts` (18 passing tests) | ✅ 100% Passing |
 | **Screen Recording** | Video demonstrating dual browser concurrent booking, 5-min holds, payment simulation, cancellation, and admin show inspector (Loom / Drive link below) | 📹 Ready |
@@ -104,15 +103,15 @@ Create `backend/.env`:
 ```env
 PORT=5000
 DATABASE_URL="postgresql://username:password@localhost:5432/yozigo_db?schema=public"
-JWT_SECRET="super-secret-jwt-key-for-development-32chars"
+JWT_SECRET="replace_with_a_unique_random_signing_secret"
 JWT_EXPIRES_IN="7d"
 NODE_ENV="development"
-CLIENT_URL="http://localhost:5173"
+CORS_ALLOWED_ORIGINS="http://localhost:5173"
 ```
 
 Create `frontend/.env`:
 ```env
-VITE_API_BASE_URL="http://localhost:5000/api"
+VITE_API_URL="http://localhost:5000/api"
 ```
 
 ### 3. Installation & Database Setup
@@ -124,13 +123,16 @@ npm install
 # 2. Push Prisma database schema to PostgreSQL
 npm run prisma:push -w backend
 
-# 3. Seed Screen 1 (80 seats A1-H10), Admin account, sample movies & shows
+# 3. Seed Screen 1 (80 seats A1-H10), sample movies & shows
 npm run prisma:seed -w backend
 ```
 
-> **Default Seeded Accounts:**
-> - **Cinema Admin**: `admin@cinema.com` / `Admin@12345Password!`
-> - **Demo Customer**: `customer@test.com` / `Customer@12345Password!`
+
+Set SEED_ADMIN_EMAIL and a unique SEED_ADMIN_PASSWORD before seeding if you need a local admin. The seed preserves existing admin passwords. Register customers through the app.
+
+Set CORS_ALLOWED_ORIGINS to a comma-separated list of exact frontend origins. Set TRUST_PROXY_HOPS only when the API sits behind a known proxy path that controls forwarded headers. The auth limit is 30 requests per 15 minutes per IP. The hold limit is 12 requests per minute per authenticated account. Both counters are per API process.
+
+Before deploying this update, configure the frontend origin and verify the proxy hop count. Rotate or disable any deployed account that used the former demo credentials. If the API used the old JWT fallback, configure a new signing secret and invalidate existing sessions.
 
 ### 4. Running Locally
 Run backend and frontend concurrently or in separate terminal tabs:

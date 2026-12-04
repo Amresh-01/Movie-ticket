@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../api/client';
-import { User, LogIn, Lock, Mail, Film, ArrowLeft, ShieldCheck, CheckCircle } from 'lucide-react';
+import { User, LogIn, Lock, Mail, Film, ArrowLeft, CheckCircle } from 'lucide-react';
 
 export const AuthPage: React.FC = () => {
   const navigate = useNavigate();
@@ -339,33 +339,15 @@ export const AuthPage: React.FC = () => {
           </button>
         </form>
 
-        {/* One-Click Quick Mode Actions (Guest Customer / Demo Admin) */}
+        {/* Guest access */}
         <div style={{ marginTop: '24px', paddingTop: '20px', borderTop: '1px solid rgba(255, 255, 255, 0.08)' }}>
           <div style={{ textAlign: 'center', fontSize: '0.8rem', color: '#94A3B8', marginBottom: '12px', fontWeight: 600 }}>
-            Or continue instantly with demo access:
+            Or browse without signing in
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr' }}>
             <button
               type="button"
-              disabled={loading}
-              onClick={async () => {
-                setError(null);
-                setLoading(true);
-                try {
-                  const res = await apiRequest<{ user: any; token: string }>('/auth/login', {
-                    method: 'POST',
-                    body: JSON.stringify({ email: 'customer@test.com', password: 'Customer@12345Password!' }),
-                  });
-                  if (res.success && res.data) {
-                    login(res.data.token, res.data.user);
-                    navigate(redirectPath);
-                  } else {
-                    setError('Unable to log in as Guest.');
-                  }
-                } finally {
-                  setLoading(false);
-                }
-              }}
+              onClick={() => navigate(redirectPath)}
               className="btn btn-outline"
               style={{
                 padding: '10px 12px',
@@ -381,44 +363,6 @@ export const AuthPage: React.FC = () => {
             >
               <User size={15} />
               <span>Guest Mode</span>
-            </button>
-
-            <button
-              type="button"
-              disabled={loading}
-              onClick={async () => {
-                setError(null);
-                setLoading(true);
-                try {
-                  const res = await apiRequest<{ user: any; token: string }>('/auth/login', {
-                    method: 'POST',
-                    body: JSON.stringify({ email: 'admin@cinema.com', password: 'Admin@12345Password!' }),
-                  });
-                  if (res.success && res.data) {
-                    login(res.data.token, res.data.user);
-                    navigate('/admin');
-                  } else {
-                    setError('Unable to log in as Demo Admin.');
-                  }
-                } finally {
-                  setLoading(false);
-                }
-              }}
-              className="btn btn-outline"
-              style={{
-                padding: '10px 12px',
-                fontSize: '0.84rem',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '6px',
-                borderColor: 'rgba(245, 158, 11, 0.35)',
-                color: '#FBBF24',
-                background: 'rgba(245, 158, 11, 0.08)',
-              }}
-            >
-              <ShieldCheck size={15} />
-              <span>Demo Admin</span>
             </button>
           </div>
         </div>

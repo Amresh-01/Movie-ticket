@@ -1,10 +1,34 @@
 import { PrismaClient, Role } from '@prisma/client';
 import bcrypt from 'bcrypt';
+import 'dotenv/config';
 
 const prisma = new PrismaClient();
 
 async function main() {
   console.log('--- Starting Seed Script ---');
+
+  const adminEmail = process.env.SEED_ADMIN_EMAIL?.trim().toLowerCase();
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD;
+  if (adminEmail || adminPassword) {
+    if (!adminEmail || !adminPassword || adminPassword.length < 16 || Buffer.byteLength(adminPassword) > 72) {
+      throw new Error('Set both seed admin variables and use a password of at least 16 characters and at most 72 bytes');
+    }
+
+    const existing = await prisma.user.findUnique({ where: { email: adminEmail } });
+    if (existing && existing.role !== Role.ADMIN) {
+      throw new Error('Seed admin email belongs to an existing customer');
+    }
+    if (!existing) {
+      await prisma.user.create({
+        data: {
+          email: adminEmail,
+          name: 'Cinema Administrator',
+          passwordHash: await bcrypt.hash(adminPassword, 12),
+          role: Role.ADMIN,
+        },
+      });
+    }
+  }
 
   // 1. Seed Screen 1
   let screen = await prisma.screen.findFirst({
@@ -49,43 +73,7 @@ async function main() {
   }
   console.log(`Verified/Seeded ${seatCount} physical seats for ${screen.name}`);
 
-  // 3. Seed Admin user (never registered through public endpoints)
-  const adminEmail = 'admin@cinema.com';
-  const adminPassword = 'Admin@12345Password!';
-  const adminPasswordHash = await bcrypt.hash(adminPassword, 12);
-
-  const admin = await prisma.user.upsert({
-    where: { email: adminEmail },
-    update: {
-      role: Role.ADMIN,
-    },
-    create: {
-      email: adminEmail,
-      name: 'Cinema Administrator',
-      passwordHash: adminPasswordHash,
-      role: Role.ADMIN,
-    },
-  });
-  console.log(`Seeded Admin User: ${admin.email} (Role: ${admin.role})`);
-
-  // 4. Seed a sample customer user for testing
-  const customerEmail = 'customer@test.com';
-  const customerPassword = 'Customer@12345Password!';
-  const customerPasswordHash = await bcrypt.hash(customerPassword, 12);
-
-  const customer = await prisma.user.upsert({
-    where: { email: customerEmail },
-    update: {},
-    create: {
-      email: customerEmail,
-      name: 'John Doe',
-      passwordHash: customerPasswordHash,
-      role: Role.CUSTOMER,
-    },
-  });
-  console.log(`Seeded Demo Customer: ${customer.email} (Role: ${customer.role})`);
-
-  // 5. Seed sample movies
+  // Seed sample movies
   const moviesData = [
     {
       title: 'Inception',
