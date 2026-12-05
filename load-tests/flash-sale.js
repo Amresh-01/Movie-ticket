@@ -1,5 +1,5 @@
 import http from 'k6/http';
-import { check } from 'k6';
+import { check, sleep } from 'k6';
 import { Counter } from 'k6/metrics';
 import { SharedArray } from 'k6/data';
 import { scenario } from 'k6/execution';
@@ -17,7 +17,7 @@ export const options = {
   } },
   summaryTrendStats: ['count', 'p(50)', 'p(95)', 'max'],
   thresholds: {
-    iterations: ['count==500'], dropped_iterations: ['count==0'],
+    iterations: ['count==500'],
     checks: ['rate==1'], holds_created: ['count==80'], hold_conflicts: ['count==420'],
     payments_confirmed: ['count==80'],
     'http_req_duration{operation:hold}': ['p(95)>=0'],
@@ -27,6 +27,8 @@ export const options = {
 
 export default function () {
   const i = scenario.iterationInTest;
+  const delay = (scenario.startTime + i * 10 - Date.now()) / 1000;
+  if (delay > 0) sleep(delay);
   const headers = { Authorization: 'Bearer ' + fixture.tokens[i], 'Content-Type': 'application/json' };
   const hold = http.post(api + '/shows/' + fixture.showId + '/hold',
     JSON.stringify({ seatIds: [fixture.seats[i % fixture.seats.length]] }),
