@@ -1,7 +1,8 @@
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const API_URL = import.meta.env?.VITE_API_URL || 'http://localhost:5000/api';
 
 export interface ApiResponse<T = any> {
   success: boolean;
+  status?: number;
   data?: T;
   error?: {
     message: string;
@@ -37,21 +38,28 @@ export const apiRequest = async <T = any>(
     headers['Authorization'] = `Bearer ${token}`;
   }
 
+  let response: Response;
   try {
-    const response = await fetch(`${API_URL}${endpoint}`, {
-      ...options,
-      headers,
-    });
+    response = await fetch(`${API_URL}${endpoint}`, { ...options, headers });
+  } catch {
+    return { success: false, error: { code: 'NETWORK_ERROR', message: 'Could not connect. Try again.' } };
+  }
 
-    const data = await response.json();
-    return data;
-  } catch (error: any) {
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    // Also accept the previous envelope during staggered frontend/backend deploys.
     return {
-      success: false,
+      success: false, status: response.status,
       error: {
-        message: error.message || 'Network request failed',
-        code: 'NETWORK_ERROR',
+        code: data?.error?.code ?? data?.code ?? 'HTTP_ERROR',
+        message: data?.error?.message ?? data?.message ?? `Request failed (${response.status}).`,
+        details: data?.error?.details ?? data?.errors,
       },
     };
   }
+  if (data?.success !== true || !Object.prototype.hasOwnProperty.call(data, 'data')) {
+    return { success: false, status: response.status,
+      error: { code: 'INVALID_RESPONSE', message: 'Unexpected server response. Try again.' } };
+  }
+  return { ...data, status: response.status };
 };

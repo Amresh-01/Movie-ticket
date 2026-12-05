@@ -40,6 +40,9 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
   const [show, setShow] = useState<ShowDetail | null>(null);
   const [seats, setSeats] = useState<SeatInfo[]>([]);
   const [selectedSeatIds, setSelectedSeatIds] = useState<string[]>([]);
+  const [missingShow, setMissingShow] = useState(false);
+  const [seatLoadError, setSeatLoadError] = useState<string | null>(null);
+  const [releaseError, setReleaseError] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [holding, setHolding] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -73,6 +76,8 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
     const res = await apiRequest<{ show: ShowDetail; seats: SeatInfo[] }>(`/shows/${showId}/seats`);
 
     if (res.success && res.data) {
+      setSeatLoadError(null);
+      setMissingShow(false);
       setShow(res.data.show);
       setSeats(res.data.seats);
 
@@ -87,7 +92,9 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
         return filtered.length === prevSelected.length ? prevSelected : filtered;
       });
     } else {
-      setErrorMessage(res.error?.message || 'Could not load seating data.');
+      setMissingShow(res.status === 404);
+      if (res.status === 404) setShow(null);
+      setSeatLoadError(res.error?.message || 'Could not load seating data.');
     }
 
     if (isInitial) setLoading(false);
@@ -132,6 +139,7 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
     setHolding(false);
 
     if (res.success && res.data) {
+      setReleaseError(null);
       setActiveBookingId(res.data.bookingId);
       setTotalAmount(res.data.totalAmount);
       setHoldSecondsLeft(res.data.expiresInSeconds);
@@ -180,7 +188,11 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
 
   const handleCancelHold = async () => {
     if (activeBookingId) {
-      await apiRequest(`/bookings/${activeBookingId}/release`, { method: 'POST' });
+      const res = await apiRequest(`/bookings/${activeBookingId}/release`, { method: 'POST' });
+      if (!res.success) {
+        setReleaseError(res.error?.message ?? 'Could not release the hold. Try again.');
+        return;
+      }
     }
     setShowPaymentModal(false);
     setActiveBookingId(null);
@@ -207,7 +219,8 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
   if (!show) {
     return (
       <div style={{ textAlign: 'center', padding: '100px 16px', color: '#f87171' }}>
-        <h2>Show session not found</h2>
+        <h2>{missingShow ? 'Show session not found' : 'Could not load show'}</h2>
+        {!missingShow && <><p role="alert">{seatLoadError}</p><button onClick={() => fetchSeatData(true)}>Retry</button></>}
         <button onClick={onBack} className="btn btn-outline" style={{ marginTop: '16px' }}>
           Back to Movies
         </button>
@@ -305,6 +318,7 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
         </div>
       </div>
 
+      {seatLoadError && <p role="alert">{seatLoadError} <button onClick={() => fetchSeatData(false)}>Retry</button></p>}
       {errorMessage && (
         <div
           style={{
@@ -421,6 +435,7 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
           selectedSeatCount={selectedSeatIds.length}
           onSuccess={handleSimulatePaymentSuccess}
           onFail={handleSimulatePaymentFailure}
+          releaseError={releaseError}
           onCancel={handleCancelHold}
           onExpire={handleHoldExpire}
         />
