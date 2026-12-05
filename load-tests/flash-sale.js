@@ -12,8 +12,7 @@ const payments = new Counter('payments_confirmed');
 
 export const options = {
   scenarios: { flash_sale: {
-    executor: 'constant-arrival-rate', rate: 500, timeUnit: '5s', duration: '5s',
-    preAllocatedVUs: 500, maxVUs: 500, gracefulStop: '20s',
+    executor: 'per-vu-iterations', vus: 500, iterations: 1, maxDuration: '25s',
   } },
   summaryTrendStats: ['count', 'p(50)', 'p(95)', 'max'],
   thresholds: {
