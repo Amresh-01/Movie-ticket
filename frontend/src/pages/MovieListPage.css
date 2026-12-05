@@ -1,0 +1,153 @@
+.catalog {
+  --catalog-paper: #f5eee3;
+  --catalog-muted: #bdb2a4;
+  --catalog-accent: #f0c088;
+  width: min(1280px, calc(100% - clamp(32px, 7vw, 112px)));
+  margin: 0 auto;
+  color: var(--catalog-paper);
+}
+.catalog-feature {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 410px;
+  background: #201b18;
+  border: 1px solid #3a312a;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.catalog-feature-copy {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 15px;
+  padding: clamp(24px, 5vw, 70px);
+  min-width: 0;
+}
+.catalog-feature h1, .catalog-toolbar :is(h1, h2) {
+  color: var(--catalog-paper);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 400;
+  line-height: 1.03;
+  overflow-wrap: anywhere;
+}
+.catalog-feature h1 { font-size: clamp(2.35rem, 5vw, 5.5rem); }
+.catalog-kicker {
+  color: var(--catalog-accent);
+  font-size: .72rem;
+  text-transform: uppercase;
+  letter-spacing: .16em;
+  font-weight: 700;
+}
+.catalog-description {
+  color: var(--catalog-muted);
+  max-width: 46ch;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+}
+.catalog-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 16px;
+  margin-top: 6px;
+  border: 0;
+  border-radius: 5px;
+  background: var(--catalog-accent);
+  color: #221812;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.catalog-primary:hover { background: #ffcea0; }
+.catalog-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  overflow: hidden;
+  background: #28211c;
+  color: #ad9b89;
+}
+.catalog-art img { position: absolute; width: 100%; height: 100%; object-fit: cover; }
+.catalog-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 20px;
+  padding: clamp(34px, 6vw, 76px) 0 22px;
+  border-bottom: 1px solid #3a312a;
+}
+.catalog-toolbar :is(h1, h2) { font-size: clamp(2rem, 4vw, 3.6rem); margin-top: 7px; }
+.catalog-filters { display: flex; flex-wrap: wrap; gap: 8px; max-width: 100%; }
+.catalog-search, .catalog-filters select {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #4f443a;
+  border-radius: 5px;
+  background: #1e1916;
+  color: var(--catalog-paper);
+  font: inherit;
+}
+.catalog-search input {
+  min-width: 0;
+  width: min(210px, 55vw);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.catalog-meta, .catalog-times > span { color: var(--catalog-muted); font-size: .84rem; }
+.catalog-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 225px), 1fr));
+  gap: 34px 23px;
+  padding-top: 24px;
+}
+.catalog-film { min-width: 0; }
+.catalog-film-link {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.catalog-film .catalog-art { aspect-ratio: 4 / 3; border-radius: 7px; }
+.catalog-film-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin: 12px 0 3px;
+  font-size: 1.13rem;
+  font-weight: 700;
+}
+.catalog-film-heading svg { color: var(--catalog-accent); flex: none; }
+.catalog-film-link:hover .catalog-film-heading { color: var(--catalog-accent); }
+.catalog-times { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.catalog-times button {
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 1px solid #514539;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--catalog-paper);
+  font: inherit;
+  font-size: .75rem;
+  cursor: pointer;
+}
+.catalog-times button:hover { background: #28211c; border-color: var(--catalog-accent); }
+.catalog-state { display: grid; justify-items: start; gap: 10px; padding: 30px 0; color: var(--catalog-muted); }
+@media (max-width: 650px) {
+  .catalog-feature { grid-template-columns: 1fr; }
+  .catalog-feature > .catalog-art { grid-row: 1; aspect-ratio: 16 / 10; }
+  .catalog-feature-copy { gap: 10px; }
+}

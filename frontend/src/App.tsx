@@ -180,22 +180,7 @@ const MainLayout: React.FC = () => {
         />
       )}
 
-      {/* Footer */}
-      <footer
-        style={{
-          textAlign: 'center',
-          padding: '24px 16px',
-          color: '#6B7280',
-          fontSize: '0.82rem',
-          borderTop: '1px solid rgba(255, 255, 255, 0.06)',
-          background: 'rgba(11, 13, 18, 0.95)',
-        }}
-      >
-        <div style={{ maxWidth: '1240px', margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-          <span>© {new Date().getFullYear()} CineSpot. All rights reserved.</span>
-          <span>Screen 1 • 80 Cinema Seats • Clean & Fast Booking</span>
-        </div>
-      </footer>
+      <footer className="cinema-footer">© {new Date().getFullYear()} CineSpot</footer>
     </div>
   );
 };

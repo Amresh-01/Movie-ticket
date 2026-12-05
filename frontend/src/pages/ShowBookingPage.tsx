@@ -6,7 +6,6 @@ import { CinemaAuditorium3D } from '../components/CinemaAuditorium3D';
 import { SeatMap } from '../components/SeatMap';
 import { PaymentModal } from '../components/PaymentModal';
 import { AuthModal } from '../components/AuthModal';
-import { BookingProgressIndicator } from '../components/BookingProgressIndicator';
 import { useAuth } from '../context/AuthContext';
 import {
   ChevronLeft,
@@ -211,7 +210,7 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
   if (loading) {
     return (
       <div style={{ textAlign: 'center', padding: '100px 16px', color: '#94A3B8' }}>
-        Loading 3D auditorium & seat availability...
+        Loading seats…
       </div>
     );
   }
@@ -238,14 +237,7 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
 
   return (
     <div className="animate-fade-in" style={{ maxWidth: '1240px', margin: '0 auto', padding: '0 16px 40px' }}>
-      {/* Visual Journey Progress Bar */}
-      <BookingProgressIndicator
-        currentStep="seats"
-        movieTitle={show.movieTitle}
-        showTime={new Date(show.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-      />
 
-      {/* Top Header Navigation */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
         <button
           onClick={() => {
@@ -269,7 +261,7 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
 
       {/* Show Info & Action Bar */}
       <div
-        className="glass-panel"
+        className="glass-panel booking-summary"
         style={{
           padding: '24px 28px',
           marginBottom: '24px',
@@ -281,14 +273,12 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
         }}
       >
         <div>
-          <span className="badge badge-coral" style={{ marginBottom: '6px' }}>
-            Screen 1 • 80 Physical Seats
-          </span>
-          <h2 style={{ fontSize: '1.8rem', fontWeight: 800, marginTop: '4px' }}>{show.movieTitle}</h2>
+          <p className="booking-heading-label">Choose seats</p>
+          <h1 style={{ fontSize: '1.8rem', fontWeight: 800, marginTop: '4px' }}>{show.movieTitle}</h1>
           <div style={{ display: 'flex', gap: '20px', marginTop: '6px', color: '#A7ADBC', fontSize: '0.88rem' }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
               <Clock size={14} />{' '}
-              {new Date(show.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+              {new Date(show.startTime).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
             </span>
             <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
               ₹{show.price} / seat
@@ -313,7 +303,7 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
             style={{ padding: '12px 28px', fontSize: '1rem', fontWeight: 700 }}
           >
             <Sparkles size={16} />
-            {holding ? 'Holding Seats (5 mins)...' : 'Continue'}
+            {holding ? 'Holding seats…' : 'Continue'}
           </button>
         </div>
       </div>
@@ -361,7 +351,7 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
               className={`btn ${viewMode === '3D' ? 'btn-primary' : 'btn-outline'}`}
               style={{ padding: '6px 14px', fontSize: '0.85rem', borderRadius: '8px' }}
             >
-              <Box size={14} /> 3D Cinema Experience
+              <Box size={14} /> 3D view
             </button>
             <button
               onClick={() => setViewMode('2D')}

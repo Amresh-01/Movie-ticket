@@ -411,3 +411,30 @@ h1, h2, h3, h4, h5, h6 {
   animation: fadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+
+/* Shared cinema shell */
+body { background: #141210; }
+.cinema-header { border-bottom: 1px solid #3a312a; margin-bottom: clamp(20px, 4vw, 48px); }
+.cinema-nav {
+  width: min(1280px, calc(100% - clamp(32px, 7vw, 112px)));
+  margin: auto;
+  min-height: 66px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding: 8px 0;
+}
+.cinema-nav button { font: inherit; border: 0; color: #cbbfb1; background: transparent; cursor: pointer; min-height: 40px; }
+.cinema-nav .cinema-brand { display: inline-flex; align-items: center; gap: 9px; font-size: 1.4rem; color: #f5eee3; font-weight: 700; letter-spacing: -.045em; }
+.cinema-brand svg { color: #f0c088; }
+.cinema-nav-links { display: flex; align-items: center; flex-wrap: wrap; gap: 2px clamp(5px, 2vw, 20px); }
+.cinema-nav-links button { padding: 0 7px; font-size: .88rem; }
+.cinema-nav-links button:hover, .cinema-nav-links button[aria-current="page"] { color: #f0c088; }
+.cinema-nav-links .cinema-account { border: 1px solid #514539; border-radius: 5px; padding: 0 10px; display: inline-flex; align-items: center; color: #f5eee3; }
+:where(button, input, select, a):focus-visible { outline: 2px solid #ffd29e; outline-offset: 3px; }
+
+.booking-heading-label { color: #f0c088; font-size: .74rem; font-weight: 700; letter-spacing: .11em; text-transform: uppercase; }
+.booking-summary.glass-panel { background: #201b18; border-color: #3a312a; box-shadow: none; border-radius: 12px; }
+.cinema-footer { border-top: 1px solid #3a312a; padding: 22px 16px; text-align: center; color: #bdb2a4; font-size: .82rem; }
