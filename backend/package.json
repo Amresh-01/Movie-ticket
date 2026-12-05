@@ -5,8 +5,9 @@
   "scripts": {
     "dev": "ts-node-dev --respawn --transpile-only src/server.ts",
     "build": "prisma generate && tsc",
-    "render-build": "npm install && prisma generate && tsc",
+    "render-build": "npm ci --include=dev --prefix .. && npm run build",
     "start": "node dist/server.js",
+    "render-start": "prisma migrate status && npm start",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:push": "prisma db push",
