@@ -2,7 +2,7 @@ import http from 'k6/http';
 import { check, sleep } from 'k6';
 import { Counter } from 'k6/metrics';
 import { SharedArray } from 'k6/data';
-import { scenario } from 'k6/execution';
+import { scenario, vu } from 'k6/execution';
 
 const fixture = new SharedArray('flash sale fixture', () => [JSON.parse(open(__ENV.FIXTURE_FILE))])[0];
 const api = __ENV.API_URL || 'http://127.0.0.1:5000/api';
@@ -26,7 +26,7 @@ export const options = {
 };
 
 export default function () {
-  const i = scenario.iterationInTest;
+  const i = vu.idInTest - 1;
   const delay = (scenario.startTime + i * 10 - Date.now()) / 1000;
   if (delay > 0) sleep(delay);
   const headers = { Authorization: 'Bearer ' + fixture.tokens[i], 'Content-Type': 'application/json' };
