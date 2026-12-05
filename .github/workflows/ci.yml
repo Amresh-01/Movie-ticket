@@ -32,3 +32,51 @@ jobs:
       - run: psql postgresql://postgres:test@localhost:5432/cinespot_test -f backend/tests/lifecycle-migration.sql
       - run: psql postgresql://postgres:test@localhost:5432/cinespot_test -f backend/tests/schedule-migration.sql
       - run: npm run test:backend
+  legacy-upgrade:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: cinespot_test
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 20
+    env:
+      DATABASE_URL: postgresql://postgres:test@localhost:5432/cinespot_test
+      JWT_SECRET: ci-only-signing-key
+      CORS_ALLOWED_ORIGINS: http://localhost:5173
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm run render-build
+        working-directory: backend
+      - name: Create and copy a populated legacy database
+        run: |
+          npm exec -w backend -- prisma db push --skip-generate --schema tests/legacy-schema.prisma
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/tests/legacy-data.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c 'CREATE DATABASE legacy_copy TEMPLATE cinespot_test'
+          echo "DATABASE_URL=${DATABASE_URL%/*}/legacy_copy" >> "$GITHUB_ENV"
+      - name: Run the manual upgrade on the database copy
+        run: |
+          npm exec -w backend -- prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel tests/legacy-schema.prisma --exit-code
+          npm exec -w backend -- prisma migrate resolve --applied 0001_baseline
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/tests/check-legacy-schedule.sql
+          if npm exec -w backend -- prisma migrate status; then
+            echo 'Expected unapplied migrations before deployment'
+            exit 1
+          fi
+          npm exec -w backend -- prisma migrate deploy
+          npm exec -w backend -- prisma migrate status
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/tests/check-upgraded-data.sql
+      - name: Smoke-test Render start command
+        working-directory: backend
+        run: |
+          npm run render-start > /tmp/cinespot-start.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true; cat /tmp/cinespot-start.log' EXIT
+          curl --retry 15 --retry-connrefused --retry-delay 1 --fail --silent --show-error http://localhost:5000/api/health
+          curl --fail --silent --show-error http://localhost:5000/api/movies

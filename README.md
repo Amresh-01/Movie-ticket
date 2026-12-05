@@ -380,3 +380,5 @@ WHERE a."startTime" < b."endTime" AND b."startTime" < a."endTime";
 The API returns monetary amounts as two-decimal rupee strings. Prices must be positive and at most 99999999.99. Booking totals use Decimal arithmetic. Checkout displays the amount quoted by the server.
 
 Occupancy reports sum successful payments less recorded refunds by source. Existing payments are classified as simulated. Cancelling a simulated sale records one full simulated refund. Historical cancelled bookings retain their recorded payment and refund history. Provider capture and refund processing are part of the later payment integration.
+
+For the live Neon upgrade and manual Render releases, see [Deployment runbook](docs/DEPLOY.md).
