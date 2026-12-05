@@ -72,6 +72,11 @@ jobs:
           npm exec -w backend -- prisma migrate deploy
           npm exec -w backend -- prisma migrate status
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/tests/check-upgraded-data.sql
+      - name: Verify a repeat deploy has no pending migrations
+        run: |
+          npm exec -w backend -- prisma migrate deploy | tee /tmp/cinespot-repeat-migrate.log
+          grep -Fx 'No pending migrations to apply.' /tmp/cinespot-repeat-migrate.log
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/tests/check-upgraded-data.sql
       - name: Smoke-test Render start command
         working-directory: backend
         run: |

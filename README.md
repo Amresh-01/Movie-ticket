@@ -120,7 +120,7 @@ From the repository root:
 # 1. Install root, backend, and frontend dependencies
 npm install
 
-# 2. Push Prisma database schema to PostgreSQL
+# 2. Apply the checked-in PostgreSQL migrations
 npm exec -w backend -- prisma migrate deploy
 
 # 3. Seed Screen 1 (80 seats A1-H10), sample movies & shows
