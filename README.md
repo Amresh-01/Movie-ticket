@@ -382,3 +382,5 @@ The API returns monetary amounts as two-decimal rupee strings. Prices must be po
 Occupancy reports sum successful payments less recorded refunds by source. Existing payments are classified as simulated. Cancelling a simulated sale records one full simulated refund. Historical cancelled bookings retain their recorded payment and refund history. Provider capture and refund processing are part of the later payment integration.
 
 For the live Neon upgrade and manual Render releases, see [Deployment runbook](docs/DEPLOY.md).
+
+API failures use a success flag of false and an error object containing code and message, with optional details. The frontend keeps HTTP status separate from network and response-format failures.

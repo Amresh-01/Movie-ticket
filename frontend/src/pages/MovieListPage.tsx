@@ -10,6 +10,7 @@ interface MovieListPageProps {
 
 export const MovieListPage: React.FC<MovieListPageProps> = ({ onSelectMovie, onSelectShow }) => {
   const [movies, setMovies] = useState<Movie[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedGenre, setSelectedGenre] = useState<string>('ALL');
@@ -19,10 +20,13 @@ export const MovieListPage: React.FC<MovieListPageProps> = ({ onSelectMovie, onS
   }, []);
 
   const fetchMovies = async () => {
+    setLoadError(null);
     setLoading(true);
     const res = await apiRequest<{ movies: Movie[] }>('/movies');
     if (res.success && res.data) {
       setMovies(res.data.movies);
+    } else {
+      setLoadError(res.error?.message ?? 'Could not load movies.');
     }
     setLoading(false);
   };
@@ -202,7 +206,9 @@ export const MovieListPage: React.FC<MovieListPageProps> = ({ onSelectMovie, onS
           </span>
         </div>
 
-        {loading ? (
+        {loadError ? (
+          <div role="alert"><p>{loadError}</p><button onClick={fetchMovies}>Retry</button></div>
+        ) : loading ? (
           <div style={{ textAlign: 'center', padding: '60px', color: '#94A3B8' }}>
             Loading cinematic experiences...
           </div>
