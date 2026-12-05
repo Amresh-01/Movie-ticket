@@ -80,3 +80,48 @@ jobs:
           trap 'kill "$server" 2>/dev/null || true; cat /tmp/cinespot-start.log' EXIT
           curl --retry 15 --retry-connrefused --retry-delay 1 --fail --silent --show-error http://localhost:5000/api/health
           curl --fail --silent --show-error http://localhost:5000/api/movies
+  flash-sale:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: cinespot_flash_test
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 20
+    env:
+      DATABASE_URL: postgresql://postgres:test@localhost:5432/cinespot_flash_test?connection_limit=12
+      JWT_SECRET: ci-only-flash-sale-signing-key
+      CORS_ALLOWED_ORIGINS: http://localhost:5173
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:backend
+      - run: npm exec -w backend -- prisma migrate deploy
+      - name: Run flash sale and verify database invariants
+        shell: bash
+        run: |
+          set -o pipefail
+          fixture=$(mktemp)
+          node backend/flash-sale-fixture.cjs prepare "$fixture"
+          npm run start -w backend >/tmp/cinespot-flash-api.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true; rm -f "$fixture"; cat /tmp/cinespot-flash-api.log' EXIT
+          curl --retry 20 --retry-connrefused --retry-delay 1 --fail --silent --show-error http://127.0.0.1:5000/api/health
+          {
+            echo '### Flash sale'
+            echo '500 customers over 5 seconds, 80 seats, PostgreSQL 16, pool limit 12'
+            echo '```text'
+          } >> "$GITHUB_STEP_SUMMARY"
+          result=0
+          docker run --rm --network host -v "$PWD/load-tests:/scripts:ro" -v "$fixture:/fixture.json:ro" \
+            --user "$(id -u):$(id -g)" -e FIXTURE_FILE=/fixture.json grafana/k6:1.0.0 \
+            run --quiet /scripts/flash-sale.js 2>&1 | tee -a "$GITHUB_STEP_SUMMARY" || result=$?
+          node backend/flash-sale-fixture.cjs verify "$fixture" | tee -a "$GITHUB_STEP_SUMMARY" || result=$?
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          exit "$result"
