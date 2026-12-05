@@ -10,6 +10,7 @@ interface PaymentModalProps {
   selectedSeatCount: number;
   onSuccess: () => void;
   onFail: () => void;
+  releaseError?: string | null;
   onCancel: () => void;
   onExpire: () => void;
 }
@@ -23,6 +24,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   onSuccess,
   onFail,
   onCancel,
+  releaseError,
   onExpire,
 }) => {
   const [processing, setProcessing] = useState<boolean>(false);
@@ -148,6 +150,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
             </div>
           </div>
 
+          {releaseError && <p role="alert">{releaseError}</p>}
           <p style={{ color: '#94A3B8', fontSize: '0.82rem', marginBottom: '20px', lineHeight: 1.5 }}>
             This gateway tests concurrency and race conditions under the 5-minute seat lock. Click below to test either scenario.
           </p>

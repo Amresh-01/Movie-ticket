@@ -61,8 +61,17 @@ describe('API security defaults', () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     const response = await request(createApp()).get('/api/movies').expect(500);
-    expect(response.body.message).toBe('Internal Server Error');
+    expect(response.body.error.message).toBe('Internal Server Error');
     expect(response.text).not.toContain(failure.message);
     expect(log).toHaveBeenCalledWith('Unhandled Server Error:', failure);
   });
+});
+
+it('returns the same error envelope for missing routes and malformed JSON', async () => {
+  const app = createApp();
+  const missing = await request(app).get('/api/unknown').expect(404);
+  expect(missing.body).toMatchObject({ success: false, error: { code: 'NOT_FOUND' } });
+  const malformed = await request(app).post('/api/auth/login')
+    .set('Content-Type', 'application/json').send('{').expect(400);
+  expect(malformed.body).toMatchObject({ success: false, error: { code: 'INVALID_JSON' } });
 });

@@ -383,6 +383,8 @@ Occupancy reports sum successful payments less recorded refunds by source. Exist
 
 For the live Neon upgrade and manual Render releases, see [Deployment runbook](docs/DEPLOY.md).
 
+API failures use a success flag of false and an error object containing code and message, with optional details. The frontend keeps HTTP status separate from network and response-format failures.
+
 ### Flash-sale benchmark
 
 The CI Flash sale job drives 500 distinct customers through 80 seats over five seconds against a disposable PostgreSQL 16 database. Winners pay through the simulator. The job summary publishes p50 and p95 by operation, request throughput, outcome counts, and independently verified database invariants. Measurements describe that runner and workload.

@@ -13,6 +13,7 @@ export const MyBookingsPage: React.FC<MyBookingsPageProps> = ({
   onExploreMovies,
 }) => {
   const [bookings, setBookings] = useState<BookingReceipt[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [activeTab, setActiveTab] = useState<'UPCOMING' | 'PAST'>('UPCOMING');
 
@@ -21,10 +22,13 @@ export const MyBookingsPage: React.FC<MyBookingsPageProps> = ({
   }, []);
 
   const fetchBookings = async () => {
+    setLoadError(null);
     setLoading(true);
     const res = await apiRequest<{ bookings: BookingReceipt[] }>('/bookings/my');
     if (res.success && res.data) {
       setBookings(res.data.bookings);
+    } else {
+      setLoadError(res.error?.message ?? 'Could not load bookings.');
     }
     setLoading(false);
   };
@@ -175,7 +179,9 @@ export const MyBookingsPage: React.FC<MyBookingsPageProps> = ({
         </button>
       </div>
 
-      {loading ? (
+      {loadError ? (
+          <div role="alert"><p>{loadError}</p><button onClick={fetchBookings}>Retry</button></div>
+        ) : loading ? (
         <div style={{ textAlign: 'center', padding: '60px', color: '#94A3B8' }}>Loading verified tickets...</div>
       ) : displayBookings.length === 0 ? (
         <div className="glass-panel" style={{ padding: '60px', textAlign: 'center', color: '#94A3B8' }}>

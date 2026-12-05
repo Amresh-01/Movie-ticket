@@ -185,7 +185,7 @@ describe('PostgreSQL booking invariants', () => {
     const responses = await contend('LOCK TABLE "Show" IN SHARE MODE', '%INSERT INTO "Show"%', () =>
       Promise.all([schedule(), schedule()]));
     expect(responses.map(r => r.status).sort()).toEqual([201, 409]);
-    expect(responses.find(r => r.status === 409)!.body.code).toBe('SHOW_SCHEDULE_CONFLICT');
+    expect(responses.find(r => r.status === 409)!.body.error.code).toBe('SHOW_SCHEDULE_CONFLICT');
     expect(await db.show.count({ where: { screenId: f.show.screenId } })).toBe(2);
   }, 15000);
 
@@ -211,8 +211,8 @@ describe('PostgreSQL booking invariants', () => {
     const firstSunday = (month: number) => 1 + (7 - new Date(Date.UTC(year, month, 1)).getUTCDay()) % 7;
     const spring = String(firstSunday(2) + 7).padStart(2, '0');
     const autumn = String(firstSunday(10)).padStart(2, '0');
-    expect((await schedule(year + '-03-' + spring + 'T02:30').expect(400)).body.code).toBe('INVALID_VENUE_TIME');
-    expect((await schedule(year + '-11-' + autumn + 'T01:30').expect(400)).body.code).toBe('INVALID_VENUE_TIME');
+    expect((await schedule(year + '-03-' + spring + 'T02:30').expect(400)).body.error.code).toBe('INVALID_VENUE_TIME');
+    expect((await schedule(year + '-11-' + autumn + 'T01:30').expect(400)).body.error.code).toBe('INVALID_VENUE_TIME');
     await schedule(year + '-01-15T19:30', 'Asia/Kolkata').expect(400);
     const result = await schedule(year + '-01-15T19:30').expect(201);
     expect(result.body.data.show.startTime).toBe(year + '-01-16T00:30:00.000Z');
@@ -253,6 +253,6 @@ describe('PostgreSQL booking invariants', () => {
     await request(app).get(occupancy).set('Authorization', await account(Role.ADMIN)).expect(200);
     await f.action(id, 'pay').expect(200);
     await db.show.update({ where: { id: f.show.id }, data: { startTime: new Date(Date.now() + hour) } });
-    expect((await f.action(id, 'cancel').expect(400)).body.code).toBe('CANCELLATION_DEADLINE_PASSED');
+    expect((await f.action(id, 'cancel').expect(400)).body.error.code).toBe('CANCELLATION_DEADLINE_PASSED');
   });
 });
