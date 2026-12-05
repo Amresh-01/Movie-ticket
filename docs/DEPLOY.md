@@ -56,3 +56,7 @@ For subsequent releases, review migration compatibility, take a fresh backup, pa
 
 - [Render deploy commands](https://render.com/docs/deploys)
 - [Neon branching](https://neon.com/docs/introduction/branching)
+
+Completed legacy shows may contain overlapping schedules. The scheduling constraint uses a fixed migration-time cutoff and enforces exclusivity for shows ending after that instant. Completed historical records keep their original timestamps. Upcoming overlaps still block the upgrade. The live db-push variant contains Movie.genre with default ACTION; the upgrade preserves that column.
+
+Migration 0003 was revised before this live database's first migration deployment. Environments that already applied the earlier 0003 must be reviewed separately before using this release.
