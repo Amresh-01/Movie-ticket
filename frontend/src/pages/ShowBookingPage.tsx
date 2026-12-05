@@ -1,8 +1,8 @@
 import { seatSubtotal } from '../utils/money';
-import React, { useState, useEffect } from 'react';
+import React, { lazy, Suspense, useState, useEffect } from 'react';
 import { apiRequest } from '../api/client';
 import type { SeatInfo, ShowDetail, BookingReceipt, Movie } from '../types';
-import { CinemaAuditorium3D } from '../components/CinemaAuditorium3D';
+const CinemaAuditorium3D = lazy(() => import('../components/CinemaAuditorium3D').then(module => ({ default: module.CinemaAuditorium3D })));
 import { SeatMap } from '../components/SeatMap';
 import { PaymentModal } from '../components/PaymentModal';
 import { AuthModal } from '../components/AuthModal';
@@ -54,7 +54,7 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
   const [showAuthModal, setShowAuthModal] = useState<boolean>(false);
 
   // View Mode: '3D' (Cinema Auditorium) or '2D' (Grid Map)
-  const [viewMode, setViewMode] = useState<'3D' | '2D'>('3D');
+  const [viewMode, setViewMode] = useState<'3D' | '2D'>('2D');
   const [previewSeatId, setPreviewSeatId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -209,7 +209,7 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
 
   if (loading) {
     return (
-      <div style={{ textAlign: 'center', padding: '100px 16px', color: '#94A3B8' }}>
+      <div style={{ textAlign: 'center', padding: '100px 16px', color: '#bdb2a4' }}>
         Loading seats…
       </div>
     );
@@ -274,8 +274,8 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
       >
         <div>
           <p className="booking-heading-label">Choose seats</p>
-          <h1 style={{ fontSize: '1.8rem', fontWeight: 800, marginTop: '4px' }}>{show.movieTitle}</h1>
-          <div style={{ display: 'flex', gap: '20px', marginTop: '6px', color: '#A7ADBC', fontSize: '0.88rem' }}>
+          <h1 style={{ fontSize: '1.8rem', fontWeight: 600, marginTop: '4px' }}>{show.movieTitle}</h1>
+          <div style={{ display: 'flex', gap: '20px', marginTop: '6px', color: '#bdb2a4', fontSize: '0.88rem' }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
               <Clock size={14} />{' '}
               {new Date(show.startTime).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
@@ -289,10 +289,10 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
         {/* Selection checkout summary */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '20px', flexWrap: 'wrap' }}>
           <div style={{ textAlign: 'right' }}>
-            <div style={{ fontSize: '0.85rem', color: '#CBD5E1', fontWeight: 600 }}>
-              Selected seats: <span style={{ color: '#FF5A6E', fontWeight: 800 }}>{selectedSeatLabels || 'None'}</span>
+            <div style={{ fontSize: '0.85rem', color: '#cbbfb1', fontWeight: 600 }}>
+              Selected seats: <span style={{ color: '#f0c088', fontWeight: 600 }}>{selectedSeatLabels || 'None'}</span>
             </div>
-            <div style={{ fontSize: '1.6rem', fontWeight: 900, color: '#38C98B' }}>
+            <div style={{ fontSize: '1.6rem', fontWeight: 700, color: '#38C98B' }}>
               ₹{seatSubtotal(show.price, selectedSeatIds.length)}
             </div>
           </div>
@@ -345,7 +345,7 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '0.85rem', color: '#94A3B8', fontWeight: 600 }}>Auditorium View:</span>
+            <span style={{ fontSize: '0.85rem', color: '#bdb2a4', fontWeight: 600 }}>Auditorium View:</span>
             <button
               onClick={() => setViewMode('3D')}
               className={`btn ${viewMode === '3D' ? 'btn-primary' : 'btn-outline'}`}
@@ -363,13 +363,13 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
           </div>
 
           {/* Legend Indicators */}
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', fontSize: '0.8rem', color: '#CBD5E1' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', fontSize: '0.8rem', color: '#cbbfb1' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
               <div style={{ width: '14px', height: '14px', borderRadius: '4px', background: '#881337', border: '1px solid rgba(255,255,255,0.1)' }} />
               <span>Available</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <div style={{ width: '14px', height: '14px', borderRadius: '4px', background: '#FF5A6E', boxShadow: '0 0 8px rgba(255,90,110,0.5)' }} />
+              <div style={{ width: '14px', height: '14px', borderRadius: '4px', background: '#f0c088', boxShadow: '0 0 8px rgba(255,90,110,0.5)' }} />
               <span>Selected (Max 6)</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -388,7 +388,7 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
         </div>
 
         {viewMode === '3D' ? (
-          <CinemaAuditorium3D
+          <Suspense fallback={<p role="status" className="cinema-state">Loading 3D view…</p>}><CinemaAuditorium3D
             seats={seats}
             selectedSeatIds={selectedSeatIds}
             onToggleSeat={handleToggleSeat}
@@ -398,7 +398,7 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
             seatPrice={show.price}
             externalPreviewSeatId={previewSeatId}
             onResetExternalPreview={() => setPreviewSeatId(null)}
-          />
+          /></Suspense>
         ) : (
           <SeatMap
             seats={seats}
@@ -408,14 +408,12 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
             inspectedSeatId={previewSeatId}
             onPreviewSeatIn3D={(seat) => {
               setPreviewSeatId(seat.seatId);
-              // Switch instantly to 3D Cinema Experience to show the exact seated vantage
-              setViewMode('3D');
             }}
           />
         )}
       </div>
 
-      {/* Simulated Payment Modal */}
+      {/* Review booking Modal */}
       {showPaymentModal && activeBookingId && (
         <PaymentModal
           bookingId={activeBookingId}

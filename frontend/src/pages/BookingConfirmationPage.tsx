@@ -57,11 +57,11 @@ export const BookingConfirmationPage: React.FC<BookingConfirmationPageProps> = (
         >
           <CheckCircle2 size={36} color="#38C98B" />
         </div>
-        <h1 style={{ fontSize: '2.2rem', fontWeight: 900, marginBottom: '8px' }}>
+        <h1 style={{ fontSize: '2.2rem', fontWeight: 700, marginBottom: '8px' }}>
           Booking Confirmed!
         </h1>
-        <p style={{ color: '#A7ADBC', fontSize: '0.95rem' }}>
-          Your seats are reserved and your cinematic admission ticket is ready.
+        <p style={{ color: '#bdb2a4', fontSize: '0.95rem' }}>
+          Your booking details are below.
         </p>
       </div>
 
@@ -70,7 +70,7 @@ export const BookingConfirmationPage: React.FC<BookingConfirmationPageProps> = (
         {/* Ticket Header */}
         <div
           style={{
-            background: 'linear-gradient(135deg, #1D2330 0%, #151923 100%)',
+            background: 'linear-gradient(135deg, #28211c 0%, #201b18 100%)',
             padding: '24px 28px',
             borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
           }}
@@ -78,15 +78,15 @@ export const BookingConfirmationPage: React.FC<BookingConfirmationPageProps> = (
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
             <div>
               <span className="badge badge-coral" style={{ marginBottom: '8px' }}>
-                Screen 1 • Standard Cinema
+                {receipt.screenName}
               </span>
-              <h2 style={{ fontSize: '1.6rem', fontWeight: 800, marginTop: '6px' }}>
+              <h2 style={{ fontSize: '1.6rem', fontWeight: 600, marginTop: '6px' }}>
                 {receipt.movieTitle}
               </h2>
             </div>
             <div style={{ textAlign: 'right' }}>
-              <span style={{ fontSize: '0.75rem', color: '#94A3B8', textTransform: 'uppercase' }}>Reference</span>
-              <div style={{ fontSize: '0.95rem', fontWeight: 800, color: '#F7F8FC', fontFamily: 'monospace' }}>
+              <span style={{ fontSize: '0.75rem', color: '#bdb2a4', textTransform: 'uppercase' }}>Reference</span>
+              <div style={{ fontSize: '0.95rem', fontWeight: 600, color: '#f5eee3', fontFamily: 'monospace' }}>
                 #{receipt.id.slice(0, 8).toUpperCase()}
               </div>
             </div>
@@ -95,30 +95,30 @@ export const BookingConfirmationPage: React.FC<BookingConfirmationPageProps> = (
 
         {/* Ticket Details Body */}
         <div style={{ padding: '24px 28px' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', marginBottom: '20px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '20px', marginBottom: '20px' }}>
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#94A3B8', fontSize: '0.8rem', marginBottom: '4px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#bdb2a4', fontSize: '0.8rem', marginBottom: '4px' }}>
                 <Calendar size={13} /> DATE
               </div>
-              <div style={{ fontSize: '1rem', fontWeight: 700, color: '#F7F8FC' }}>{showDate}</div>
+              <div style={{ fontSize: '1rem', fontWeight: 700, color: '#f5eee3' }}>{showDate}</div>
             </div>
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#94A3B8', fontSize: '0.8rem', marginBottom: '4px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#bdb2a4', fontSize: '0.8rem', marginBottom: '4px' }}>
                 <Clock size={13} /> SHOWTIME
               </div>
-              <div style={{ fontSize: '1rem', fontWeight: 700, color: '#F7F8FC' }}>{showTime}</div>
+              <div style={{ fontSize: '1rem', fontWeight: 700, color: '#f5eee3' }}>{showTime}</div>
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '20px' }}>
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#94A3B8', fontSize: '0.8rem', marginBottom: '4px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#bdb2a4', fontSize: '0.8rem', marginBottom: '4px' }}>
                 <MapPin size={13} /> CINEMA SCREEN
               </div>
-              <div style={{ fontSize: '1rem', fontWeight: 700, color: '#F7F8FC' }}>{receipt.screenName}</div>
+              <div style={{ fontSize: '1rem', fontWeight: 700, color: '#f5eee3' }}>{receipt.screenName}</div>
             </div>
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#94A3B8', fontSize: '0.8rem', marginBottom: '4px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#bdb2a4', fontSize: '0.8rem', marginBottom: '4px' }}>
                 <ShieldCheck size={13} /> PAYMENT
               </div>
               <div style={{ fontSize: '1rem', fontWeight: 700, color: '#38C98B' }}>
@@ -136,7 +136,7 @@ export const BookingConfirmationPage: React.FC<BookingConfirmationPageProps> = (
         {/* Ticket Stub Footer: Reserved Seats & Barcode */}
         <div style={{ padding: '20px 28px 24px', background: 'rgba(15, 19, 28, 0.6)' }}>
           <div style={{ marginBottom: '14px' }}>
-            <span style={{ fontSize: '0.8rem', color: '#94A3B8', textTransform: 'uppercase', fontWeight: 700 }}>
+            <span style={{ fontSize: '0.8rem', color: '#bdb2a4', textTransform: 'uppercase', fontWeight: 700 }}>
               RESERVED SEATS ({receipt.seats.length})
             </span>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '8px' }}>
@@ -144,10 +144,10 @@ export const BookingConfirmationPage: React.FC<BookingConfirmationPageProps> = (
                 <span
                   key={seatName}
                   style={{
-                    background: 'rgba(255, 90, 110, 0.2)',
-                    border: '1px solid rgba(255, 90, 110, 0.4)',
-                    color: '#FF5A6E',
-                    fontWeight: 800,
+                    background: 'rgba(240, 192, 136, 0.2)',
+                    border: '1px solid rgba(240, 192, 136, 0.4)',
+                    color: '#f0c088',
+                    fontWeight: 600,
                     padding: '6px 14px',
                     borderRadius: '8px',
                     fontSize: '0.9rem',
@@ -159,23 +159,7 @@ export const BookingConfirmationPage: React.FC<BookingConfirmationPageProps> = (
             </div>
           </div>
 
-          {/* Barcode Graphic */}
-          <div style={{ textAlign: 'center', marginTop: '20px', paddingTop: '16px', borderTop: '1px solid rgba(255,255,255,0.06)' }}>
-            <div
-              style={{
-                letterSpacing: '5px',
-                fontFamily: 'monospace',
-                fontSize: '1.4rem',
-                color: '#6B7280',
-                userSelect: 'none',
-              }}
-            >
-              ||||| ||| ||||||| || |||| ||||| ||| ||||||
-            </div>
-            <div style={{ fontSize: '0.75rem', color: '#6B7280', marginTop: '4px' }}>
-              SCAN AT SCREEN ENTRANCE • SCREEN 1
-            </div>
-          </div>
+
         </div>
       </div>
 

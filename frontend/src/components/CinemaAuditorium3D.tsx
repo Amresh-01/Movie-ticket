@@ -106,14 +106,14 @@ const CinemaChair: React.FC<{
   const { chairColor, emissiveColor, emissiveIntensity } = useMemo(() => {
     if (isSelected) {
       return {
-        chairColor: '#FF5A6E',
-        emissiveColor: '#E11D48',
+        chairColor: '#f0c088',
+        emissiveColor: '#d6a369',
         emissiveIntensity: 0.85,
       };
     }
     if (isInspected || isPreviewing) {
       return {
-        chairColor: '#8B5CF6',
+        chairColor: '#c4a88a',
         emissiveColor: '#7C3AED',
         emissiveIntensity: 0.7,
       };
@@ -141,8 +141,8 @@ const CinemaChair: React.FC<{
     }
     // Deep plush cinema velvet crimson
     return {
-      chairColor: hovered ? '#E11D48' : '#70092B',
-      emissiveColor: hovered ? '#FF5A6E' : '#3B0414',
+      chairColor: hovered ? '#d6a369' : '#70092B',
+      emissiveColor: hovered ? '#f0c088' : '#3B0414',
       emissiveIntensity: hovered ? 0.45 : 0.08,
     };
   }, [seatInfo.status, isSelected, isInspected, isPreviewing, hovered]);
@@ -248,7 +248,7 @@ const CinemaChair: React.FC<{
       <Text
         position={[0, 0.85, -0.12]}
         fontSize={0.13}
-        color={isSelected || hovered || isInspected ? '#ffffff' : '#CBD5E1'}
+        color={isSelected || hovered || isInspected ? '#ffffff' : '#cbbfb1'}
         anchorX="center"
         anchorY="middle"
         raycast={() => null}
@@ -388,7 +388,7 @@ const CinemaScreen: React.FC<{
       ctx.fillRect(0, canvas.height - 24, canvas.width, 24);
 
       // 6. On-Screen Live Video Branding
-      ctx.fillStyle = '#FF5A6E';
+      ctx.fillStyle = '#f0c088';
       ctx.font = 'bold 20px sans-serif';
       ctx.fillText('• 4K LASER PROJECTION • LIVE MOTION', 40, canvas.height - 56);
 
@@ -404,7 +404,7 @@ const CinemaScreen: React.FC<{
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
       const pulse = Math.sin(t * 3) * 0.2 + 0.8;
-      ctx.fillStyle = `rgba(255, 90, 110, ${pulse})`;
+      ctx.fillStyle = `rgba(240, 192, 136, ${pulse})`;
       ctx.font = 'bold 28px sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText('• LOADING CINEMA PROJECTION •', canvas.width / 2, canvas.height / 2 - 20);
@@ -463,7 +463,7 @@ const CinemaScreen: React.FC<{
       {/* Stage Step Trim Accent Light Strip */}
       <mesh position={[0, -2.6, 2.02]}>
         <boxGeometry args={[16.4, 0.03, 0.02]} />
-        <meshBasicMaterial color="#FF5A6E" />
+        <meshBasicMaterial color="#f0c088" />
       </mesh>
 
       {/* Test Pattern Grid Overlay Lines */}
@@ -482,7 +482,7 @@ const CinemaScreen: React.FC<{
           <Text
             position={[0, -0.2, 0.02]}
             fontSize={0.2}
-            color="#94A3B8"
+            color="#bdb2a4"
             anchorX="center"
             anchorY="middle"
           >
@@ -496,7 +496,7 @@ const CinemaScreen: React.FC<{
         <Text
           position={[0, -2.7, 2.05]}
           fontSize={0.24}
-          color="#94A3B8"
+          color="#bdb2a4"
           anchorX="center"
           anchorY="middle"
           letterSpacing={0.16}
@@ -778,7 +778,7 @@ export const CinemaAuditorium3D: React.FC<CinemaAuditorium3DProps> = ({
         position: 'relative',
         width: '100%',
         height: '660px',
-        borderRadius: '24px',
+        borderRadius: '12px',
         overflow: 'hidden',
         background: '#04060A',
         border: '1px solid rgba(255, 255, 255, 0.08)',
@@ -788,7 +788,7 @@ export const CinemaAuditorium3D: React.FC<CinemaAuditorium3DProps> = ({
       {/* 3D Canvas */}
       <React.Suspense
         fallback={
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: '#94A3B8', gap: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: '#bdb2a4', gap: '8px' }}>
             <Film size={20} className="animate-pulse" />
             <span>Rendering high-fidelity 3D auditorium & optics...</span>
           </div>
@@ -808,7 +808,7 @@ export const CinemaAuditorium3D: React.FC<CinemaAuditorium3DProps> = ({
           <fog attach="fog" args={['#04060A', 14, 36]} />
 
           {/* Cinematic Stage & Ambient Lighting */}
-          <ambientLight intensity={0.28} color="#94A3B8" />
+          <ambientLight intensity={0.28} color="#bdb2a4" />
           <directionalLight
             position={[0, 12, 4]}
             intensity={0.7}
@@ -893,7 +893,7 @@ export const CinemaAuditorium3D: React.FC<CinemaAuditorium3DProps> = ({
         <div
           style={{
             padding: '8px 16px',
-            background: 'rgba(15, 23, 42, 0.85)',
+            background: 'rgba(23, 19, 16, 0.85)',
             backdropFilter: 'blur(12px)',
             borderRadius: '12px',
             border: '1px solid rgba(255, 255, 255, 0.1)',
@@ -906,7 +906,7 @@ export const CinemaAuditorium3D: React.FC<CinemaAuditorium3DProps> = ({
         >
           {previewSeat ? (
             <>
-              <Compass size={15} color="#8B5CF6" />
+              <Compass size={15} color="#c4a88a" />
               <span>
                 <strong>Seated Eye Preview:</strong> Seat {previewSeat.row}
                 {previewSeat.number} (Actual 3D Screen Vantage)
@@ -914,7 +914,7 @@ export const CinemaAuditorium3D: React.FC<CinemaAuditorium3DProps> = ({
             </>
           ) : (
             <>
-              <Sparkles size={14} color="#FF5A6E" />
+              <Sparkles size={14} color="#f0c088" />
               <span>Click any seat to preview screen sightline or book</span>
             </>
           )}
@@ -941,7 +941,7 @@ export const CinemaAuditorium3D: React.FC<CinemaAuditorium3DProps> = ({
             right: '16px',
             width: '320px',
             padding: '20px',
-            background: 'rgba(15, 23, 42, 0.92)',
+            background: 'rgba(23, 19, 16, 0.92)',
             backdropFilter: 'blur(16px)',
             border: '1px solid rgba(255, 255, 255, 0.12)',
             borderRadius: '16px',
@@ -956,7 +956,7 @@ export const CinemaAuditorium3D: React.FC<CinemaAuditorium3DProps> = ({
                 Seat {inspectedSeat.coord.row}
                 {inspectedSeat.coord.number}
               </span>
-              <h3 style={{ fontSize: '1.25rem', fontWeight: 800, marginTop: '2px' }}>
+              <h3 style={{ fontSize: '1.25rem', fontWeight: 600, marginTop: '2px' }}>
                 {inspectedSeat.metrics.perspectiveRating}
               </h3>
             </div>
@@ -978,30 +978,30 @@ export const CinemaAuditorium3D: React.FC<CinemaAuditorium3DProps> = ({
               border: '1px solid rgba(255, 255, 255, 0.06)',
               marginBottom: '16px',
               display: 'grid',
-              gridTemplateColumns: '1fr 1fr',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))',
               gap: '10px',
             }}
           >
             <div>
-              <div style={{ fontSize: '0.72rem', color: '#94A3B8' }}>Distance to Screen</div>
-              <div style={{ fontSize: '0.95rem', fontWeight: 700, color: '#F7F8FC' }}>
+              <div style={{ fontSize: '0.72rem', color: '#bdb2a4' }}>Distance to Screen</div>
+              <div style={{ fontSize: '0.95rem', fontWeight: 700, color: '#f5eee3' }}>
                 {inspectedSeat.metrics.straightDistanceMeters}m
               </div>
             </div>
             <div>
-              <div style={{ fontSize: '0.72rem', color: '#94A3B8' }}>Horizontal Angle</div>
-              <div style={{ fontSize: '0.95rem', fontWeight: 700, color: '#F7F8FC' }}>
+              <div style={{ fontSize: '0.72rem', color: '#bdb2a4' }}>Horizontal Angle</div>
+              <div style={{ fontSize: '0.95rem', fontWeight: 700, color: '#f5eee3' }}>
                 {inspectedSeat.metrics.horizontalAngleDeg}°
               </div>
             </div>
             <div>
-              <div style={{ fontSize: '0.72rem', color: '#94A3B8' }}>Vertical Angle</div>
-              <div style={{ fontSize: '0.95rem', fontWeight: 700, color: '#F7F8FC' }}>
+              <div style={{ fontSize: '0.72rem', color: '#bdb2a4' }}>Vertical Angle</div>
+              <div style={{ fontSize: '0.95rem', fontWeight: 700, color: '#f5eee3' }}>
                 {inspectedSeat.metrics.verticalAngleDeg}°
               </div>
             </div>
             <div>
-              <div style={{ fontSize: '0.72rem', color: '#94A3B8' }}>Screen Coverage</div>
+              <div style={{ fontSize: '0.72rem', color: '#bdb2a4' }}>Screen Coverage</div>
               <div style={{ fontSize: '0.95rem', fontWeight: 700, color: '#38C98B' }}>
                 ~{inspectedSeat.metrics.fieldOfViewCoveragePercent}%
               </div>
@@ -1010,13 +1010,13 @@ export const CinemaAuditorium3D: React.FC<CinemaAuditorium3DProps> = ({
 
           {/* Seat Status & Price */}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', fontSize: '0.85rem' }}>
-            <span style={{ color: '#94A3B8' }}>
+            <span style={{ color: '#bdb2a4' }}>
               Status:{' '}
-              <strong style={{ color: inspectedSeat.seatInfo.status === 'AVAILABLE' ? '#38C98B' : '#FF5A6E' }}>
+              <strong style={{ color: inspectedSeat.seatInfo.status === 'AVAILABLE' ? '#38C98B' : '#f0c088' }}>
                 {inspectedSeat.seatInfo.status}
               </strong>
             </span>
-            <span style={{ fontSize: '1.1rem', fontWeight: 800, color: '#F7F8FC' }}>
+            <span style={{ fontSize: '1.1rem', fontWeight: 600, color: '#f5eee3' }}>
               ₹{seatPrice}
             </span>
           </div>
@@ -1144,11 +1144,11 @@ export const CinemaAuditorium3D: React.FC<CinemaAuditorium3DProps> = ({
           bottom: '16px',
           right: '16px',
           padding: '6px 14px',
-          background: 'rgba(15, 23, 42, 0.85)',
+          background: 'rgba(23, 19, 16, 0.85)',
           backdropFilter: 'blur(8px)',
           borderRadius: '8px',
           border: '1px solid rgba(255, 255, 255, 0.08)',
-          color: '#94A3B8',
+          color: '#bdb2a4',
           fontSize: '0.75rem',
         }}
       >

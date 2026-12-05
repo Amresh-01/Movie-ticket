@@ -278,7 +278,7 @@ export const AdminDashboard: React.FC = () => {
 
   if (authLoading) {
     return (
-      <div style={{ maxWidth: '1100px', margin: '40px auto', padding: '16px', textAlign: 'center', color: '#94A3B8' }}>
+      <div style={{ maxWidth: '1100px', margin: '40px auto', padding: '16px', textAlign: 'center', color: '#bdb2a4' }}>
         Verifying administrative authorization...
       </div>
     );
@@ -302,8 +302,8 @@ export const AdminDashboard: React.FC = () => {
         >
           <Lock size={32} color="#F87171" />
         </div>
-        <h2 style={{ fontSize: '1.5rem', fontWeight: 800, marginBottom: '8px', color: '#F87171' }}>Access Denied</h2>
-        <p style={{ color: '#94A3B8', fontSize: '0.9rem', lineHeight: 1.5, marginBottom: '20px' }}>
+        <h2 style={{ fontSize: '1.5rem', fontWeight: 600, marginBottom: '8px', color: '#F87171' }}>Access Denied</h2>
+        <p style={{ color: '#bdb2a4', fontSize: '0.9rem', lineHeight: 1.5, marginBottom: '20px' }}>
           This portal is strictly restricted to cinema administrators. Customers cannot access administrative management pages or trigger administrative operations.
         </p>
         <a href="/" className="btn btn-primary" style={{ padding: '10px 24px', display: 'inline-block' }}>
@@ -320,8 +320,8 @@ export const AdminDashboard: React.FC = () => {
           <ShieldCheck size={24} color="#f59e0b" />
         </div>
         <div>
-          <h2 style={{ fontSize: '1.8rem', fontWeight: 800 }}>Admin Management Portal</h2>
-          <p style={{ color: '#94a3b8', fontSize: '0.9rem' }}>
+          <h2 style={{ fontSize: '1.8rem', fontWeight: 600 }}>Admin dashboard</h2>
+          <p style={{ color: '#bdb2a4', fontSize: '0.9rem' }}>
             Schedule shows with automatic overlap protection and monitor cinema occupancy.
           </p>
         </div>
@@ -352,7 +352,7 @@ export const AdminDashboard: React.FC = () => {
         </div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px', marginBottom: '32px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '24px', marginBottom: '32px' }}>
         {/* Schedule Show Panel */}
         <div className="glass-panel" style={{ padding: '24px' }}>
           <h3 style={{ fontSize: '1.2rem', fontWeight: 700, marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -386,7 +386,7 @@ export const AdminDashboard: React.FC = () => {
                   width: '100%',
                   padding: '10px',
                   borderRadius: '8px',
-                  background: 'rgba(15, 23, 42, 0.8)',
+                  background: 'rgba(23, 19, 16, 0.8)',
                   border: '1px solid var(--border-glass)',
                   color: '#fff',
                 }}
@@ -418,7 +418,7 @@ export const AdminDashboard: React.FC = () => {
                   width: '100%',
                   padding: '10px',
                   borderRadius: '8px',
-                  background: 'rgba(15, 23, 42, 0.8)',
+                  background: 'rgba(23, 19, 16, 0.8)',
                   border: '1px solid var(--border-glass)',
                   color: '#fff',
                 }}
@@ -440,7 +440,7 @@ export const AdminDashboard: React.FC = () => {
                   width: '100%',
                   padding: '10px',
                   borderRadius: '8px',
-                  background: 'rgba(15, 23, 42, 0.8)',
+                  background: 'rgba(23, 19, 16, 0.8)',
                   border: '1px solid var(--border-glass)',
                   color: '#fff',
                 }}
@@ -483,7 +483,7 @@ export const AdminDashboard: React.FC = () => {
                 placeholder="e.g. Dune: Part Two"
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
-                style={{ width: '100%', padding: '10px', borderRadius: '8px', background: 'rgba(15, 23, 42, 0.8)', border: '1px solid var(--border-glass)', color: '#fff' }}
+                style={{ width: '100%', padding: '10px', borderRadius: '8px', background: 'rgba(23, 19, 16, 0.8)', border: '1px solid var(--border-glass)', color: '#fff' }}
               />
             </div>
 
@@ -495,11 +495,11 @@ export const AdminDashboard: React.FC = () => {
                 placeholder="Plot synopsis..."
                 value={newDesc}
                 onChange={(e) => setNewDesc(e.target.value)}
-                style={{ width: '100%', padding: '10px', borderRadius: '8px', background: 'rgba(15, 23, 42, 0.8)', border: '1px solid var(--border-glass)', color: '#fff' }}
+                style={{ width: '100%', padding: '10px', borderRadius: '8px', background: 'rgba(23, 19, 16, 0.8)', border: '1px solid var(--border-glass)', color: '#fff' }}
               />
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '10px' }}>
               <div>
                 <label style={{ display: 'block', fontSize: '0.8rem', color: '#cbd5e1', marginBottom: '4px' }}>Duration (min)</label>
                 <input
@@ -508,7 +508,7 @@ export const AdminDashboard: React.FC = () => {
                   min="1"
                   value={newDuration}
                   onChange={(e) => setNewDuration(parseInt(e.target.value, 10))}
-                  style={{ width: '100%', padding: '10px', borderRadius: '8px', background: 'rgba(15, 23, 42, 0.8)', border: '1px solid var(--border-glass)', color: '#fff' }}
+                  style={{ width: '100%', padding: '10px', borderRadius: '8px', background: 'rgba(23, 19, 16, 0.8)', border: '1px solid var(--border-glass)', color: '#fff' }}
                 />
               </div>
               <div>
@@ -521,13 +521,13 @@ export const AdminDashboard: React.FC = () => {
                     setNewPoster(e.target.value);
                     setAvatarPreview(e.target.value);
                   }}
-                  style={{ width: '100%', padding: '10px', borderRadius: '8px', background: 'rgba(15, 23, 42, 0.8)', border: '1px solid var(--border-glass)', color: '#fff' }}
+                  style={{ width: '100%', padding: '10px', borderRadius: '8px', background: 'rgba(23, 19, 16, 0.8)', border: '1px solid var(--border-glass)', color: '#fff' }}
                 />
               </div>
             </div>
 
             {/* Movie Avatar Image Upload & Presets */}
-            <div style={{ background: 'rgba(15, 23, 42, 0.6)', padding: '14px', borderRadius: '10px', border: '1px solid rgba(255, 255, 255, 0.08)' }}>
+            <div style={{ background: 'rgba(23, 19, 16, 0.6)', padding: '14px', borderRadius: '10px', border: '1px solid rgba(255, 255, 255, 0.08)' }}>
               <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: '#E2E8F0', marginBottom: '8px' }}>
                 Movie Avatar & Poster Image
               </label>
@@ -567,7 +567,7 @@ export const AdminDashboard: React.FC = () => {
                     style={{
                       display: 'inline-block',
                       fontSize: '0.75rem',
-                      color: '#94A3B8',
+                      color: '#bdb2a4',
                       marginBottom: '4px',
                     }}
                   >
@@ -588,7 +588,7 @@ export const AdminDashboard: React.FC = () => {
                     }}
                     style={{
                       fontSize: '0.8rem',
-                      color: '#94A3B8',
+                      color: '#bdb2a4',
                       width: '100%',
                     }}
                   />
@@ -597,7 +597,7 @@ export const AdminDashboard: React.FC = () => {
 
               {/* Quick Preset Avatars */}
               <div>
-                <span style={{ fontSize: '0.75rem', color: '#94A3B8', display: 'block', marginBottom: '6px' }}>
+                <span style={{ fontSize: '0.75rem', color: '#bdb2a4', display: 'block', marginBottom: '6px' }}>
                   Or Pick a Preset Avatar:
                 </span>
                 <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
@@ -618,7 +618,7 @@ export const AdminDashboard: React.FC = () => {
                         cursor: 'pointer',
                         border: '1px solid rgba(255, 255, 255, 0.12)',
                         background: (newPoster === preset.url || avatarPreview === preset.url) ? 'rgba(255, 56, 92, 0.2)' : 'rgba(255, 255, 255, 0.04)',
-                        color: (newPoster === preset.url || avatarPreview === preset.url) ? '#FF385C' : '#CBD5E1',
+                        color: (newPoster === preset.url || avatarPreview === preset.url) ? '#f0c088' : '#cbbfb1',
                       }}
                     >
                       {preset.label}
@@ -647,12 +647,12 @@ export const AdminDashboard: React.FC = () => {
       {/* Show Occupancy & Performance Inspector */}
       <div className="glass-panel" style={{ padding: '24px' }}>
         <h3 style={{ fontSize: '1.2rem', fontWeight: 700, marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <BarChart3 size={18} color="#10b981" /> Cinema Occupancy & Revenue Monitor
+          <BarChart3 size={18} color="#10b981" /> Occupancy and revenue
         </h3>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginBottom: '20px' }}>
           {movies.flatMap((m) => (m.shows || []).map((s) => ({ ...s, movieTitle: m.title }))).map((s) => (
-            <div key={s.id} style={{ display: 'inline-flex', alignItems: 'center', background: 'rgba(15, 23, 42, 0.6)', borderRadius: '10px', padding: '2px', border: '1px solid rgba(255, 255, 255, 0.08)' }}>
+            <div key={s.id} style={{ display: 'inline-flex', alignItems: 'center', background: 'rgba(23, 19, 16, 0.6)', borderRadius: '10px', padding: '2px', border: '1px solid rgba(255, 255, 255, 0.08)' }}>
               <button
                 onClick={() => handleInspectOccupancy(s.id)}
                 className={`btn ${selectedShowId === s.id ? 'btn-primary' : 'btn-outline'}`}
@@ -681,26 +681,26 @@ export const AdminDashboard: React.FC = () => {
 
         {occupancy && (
           <div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '16px', marginBottom: '24px' }}>
-              <div style={{ background: 'rgba(15, 23, 42, 0.6)', padding: '16px', borderRadius: '12px' }}>
-                <span style={{ fontSize: '0.8rem', color: '#94a3b8' }}>Total Screen Seats</span>
-                <div style={{ fontSize: '1.6rem', fontWeight: 800 }}>{occupancy.totalSeats}</div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: '16px', marginBottom: '24px' }}>
+              <div style={{ background: 'rgba(23, 19, 16, 0.6)', padding: '16px', borderRadius: '12px' }}>
+                <span style={{ fontSize: '0.8rem', color: '#bdb2a4' }}>Total Screen Seats</span>
+                <div style={{ fontSize: '1.6rem', fontWeight: 600 }}>{occupancy.totalSeats}</div>
               </div>
               <div style={{ background: 'rgba(16, 185, 129, 0.1)', border: '1px solid rgba(16, 185, 129, 0.3)', padding: '16px', borderRadius: '12px' }}>
                 <span style={{ fontSize: '0.8rem', color: '#34d399' }}>Confirmed Bookings</span>
-                <div style={{ fontSize: '1.6rem', fontWeight: 800, color: '#34d399' }}>{occupancy.bookedCount} / 80</div>
+                <div style={{ fontSize: '1.6rem', fontWeight: 600, color: '#34d399' }}>{occupancy.bookedCount} / 80</div>
               </div>
               <div style={{ background: 'rgba(245, 158, 11, 0.1)', border: '1px solid rgba(245, 158, 11, 0.3)', padding: '16px', borderRadius: '12px' }}>
                 <span style={{ fontSize: '0.8rem', color: '#fbbf24' }}>Active Holds</span>
-                <div style={{ fontSize: '1.6rem', fontWeight: 800, color: '#fbbf24' }}>{occupancy.heldCount}</div>
+                <div style={{ fontSize: '1.6rem', fontWeight: 600, color: '#fbbf24' }}>{occupancy.heldCount}</div>
               </div>
               <div style={{ background: 'rgba(99, 102, 241, 0.1)', border: '1px solid rgba(99, 102, 241, 0.3)', padding: '16px', borderRadius: '12px' }}>
                 <span style={{ fontSize: '0.8rem', color: '#818cf8' }}>Occupancy Rate</span>
-                <div style={{ fontSize: '1.6rem', fontWeight: 800, color: '#818cf8' }}>{occupancy.occupancyRate}</div>
+                <div style={{ fontSize: '1.6rem', fontWeight: 600, color: '#818cf8' }}>{occupancy.occupancyRate}</div>
               </div>
-              <div style={{ background: 'rgba(15, 23, 42, 0.6)', padding: '16px', borderRadius: '12px' }}>
-                <span style={{ fontSize: '0.8rem', color: '#94a3b8' }}>Net revenue</span>
-                <div style={{ fontSize: '1.6rem', fontWeight: 800, color: '#10b981' }}>₹{occupancy.totalRevenue}</div>
+              <div style={{ background: 'rgba(23, 19, 16, 0.6)', padding: '16px', borderRadius: '12px' }}>
+                <span style={{ fontSize: '0.8rem', color: '#bdb2a4' }}>Net revenue</span>
+                <div style={{ fontSize: '1.6rem', fontWeight: 600, color: '#10b981' }}>₹{occupancy.totalRevenue}</div>
                 <small>Simulated net ₹{occupancy.simulatedRevenue}</small>
               </div>
             </div>
@@ -715,7 +715,7 @@ export const AdminDashboard: React.FC = () => {
                 <div style={{ overflowX: 'auto' }}>
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
                     <thead>
-                      <tr style={{ textAlign: 'left', borderBottom: '1px solid rgba(255, 255, 255, 0.1)', color: '#94a3b8' }}>
+                      <tr style={{ textAlign: 'left', borderBottom: '1px solid rgba(255, 255, 255, 0.1)', color: '#bdb2a4' }}>
                         <th style={{ padding: '10px 12px' }}>Booking ID</th>
                         <th style={{ padding: '10px 12px' }}>Customer</th>
                         <th style={{ padding: '10px 12px' }}>Email</th>
@@ -727,11 +727,11 @@ export const AdminDashboard: React.FC = () => {
                     <tbody>
                       {occupancy.bookings.map((b) => (
                         <tr key={b.id} style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.05)' }}>
-                          <td style={{ padding: '10px 12px', fontFamily: 'monospace', color: '#CBD5E1' }}>
+                          <td style={{ padding: '10px 12px', fontFamily: 'monospace', color: '#cbbfb1' }}>
                             #{b.id.slice(0, 8).toUpperCase()}
                           </td>
                           <td style={{ padding: '10px 12px', fontWeight: 600 }}>{b.customerName}</td>
-                          <td style={{ padding: '10px 12px', color: '#94A3B8' }}>{b.customerEmail}</td>
+                          <td style={{ padding: '10px 12px', color: '#bdb2a4' }}>{b.customerEmail}</td>
                           <td style={{ padding: '10px 12px' }}>
                             <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
                               {b.seats.map((seat) => (
@@ -755,7 +755,7 @@ export const AdminDashboard: React.FC = () => {
                           <td style={{ padding: '10px 12px', fontWeight: 700, color: '#10B981' }}>
                             ₹{b.totalAmount}
                           </td>
-                          <td style={{ padding: '10px 12px', color: '#94A3B8' }}>
+                          <td style={{ padding: '10px 12px', color: '#bdb2a4' }}>
                             {new Date(b.bookedAt).toLocaleTimeString([], {
                               hour: '2-digit',
                               minute: '2-digit',
@@ -769,7 +769,7 @@ export const AdminDashboard: React.FC = () => {
                   </table>
                 </div>
               ) : (
-                <div style={{ padding: '16px', textAlign: 'center', color: '#94A3B8', fontSize: '0.85rem' }}>
+                <div style={{ padding: '16px', textAlign: 'center', color: '#bdb2a4', fontSize: '0.85rem' }}>
                   No confirmed bookings for this show yet.
                 </div>
               )}
@@ -779,7 +779,7 @@ export const AdminDashboard: React.FC = () => {
                 <h4 style={{ fontSize: '1.05rem', fontWeight: 700, marginBottom: '6px', color: '#F1F5F9', display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <span>💺</span> Live Auditorium Seat Map (80 Seats)
                 </h4>
-                <p style={{ fontSize: '0.82rem', color: '#94A3B8', marginBottom: '16px' }}>
+                <p style={{ fontSize: '0.82rem', color: '#bdb2a4', marginBottom: '16px' }}>
                   Staff view matches customer perspective. Booked seats are marked in dark grey with lock status; available seats are highlighted in emerald.
                 </p>
                 {inspectSeats.length > 0 ? (
@@ -791,7 +791,7 @@ export const AdminDashboard: React.FC = () => {
                     />
                   </div>
                 ) : (
-                  <div style={{ padding: '12px', textAlign: 'center', color: '#94A3B8', fontSize: '0.85rem' }}>
+                  <div style={{ padding: '12px', textAlign: 'center', color: '#bdb2a4', fontSize: '0.85rem' }}>
                     Loading seat layout...
                   </div>
                 )}
@@ -817,7 +817,7 @@ export const AdminDashboard: React.FC = () => {
                 justifyContent: 'space-between',
                 padding: '14px 18px',
                 borderRadius: '10px',
-                background: 'rgba(15, 23, 42, 0.6)',
+                background: 'rgba(23, 19, 16, 0.6)',
                 border: '1px solid rgba(255, 255, 255, 0.08)',
                 flexWrap: 'wrap',
                 gap: '12px',
@@ -832,7 +832,7 @@ export const AdminDashboard: React.FC = () => {
                   />
                 )}
                 <div>
-                  <div style={{ fontWeight: 800, fontSize: '1.05rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <div style={{ fontWeight: 600, fontSize: '1.05rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
                     {m.title}
                     <span
                       style={{
@@ -846,7 +846,7 @@ export const AdminDashboard: React.FC = () => {
                       {m.isActive ? 'ACTIVE' : 'INACTIVE'}
                     </span>
                   </div>
-                  <div style={{ color: '#94a3b8', fontSize: '0.82rem', marginTop: '2px' }}>
+                  <div style={{ color: '#bdb2a4', fontSize: '0.82rem', marginTop: '2px' }}>
                     {m.durationMin} mins • {m.language || 'English'} • {m.rating || 'UA'} • {(m.shows || []).length} Scheduled Shows
                   </div>
                 </div>
@@ -908,10 +908,10 @@ export const AdminDashboard: React.FC = () => {
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-              <h3 style={{ fontSize: '1.25rem', fontWeight: 800 }}>Edit Movie: {editingMovie.title}</h3>
+              <h3 style={{ fontSize: '1.25rem', fontWeight: 600 }}>Edit Movie: {editingMovie.title}</h3>
               <button
                 onClick={() => setEditingMovie(null)}
-                style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', padding: '4px' }}
+                style={{ background: 'none', border: 'none', color: '#bdb2a4', cursor: 'pointer', padding: '4px' }}
               >
                 <X size={20} />
               </button>
@@ -925,7 +925,7 @@ export const AdminDashboard: React.FC = () => {
                   required
                   value={editTitle}
                   onChange={(e) => setEditTitle(e.target.value)}
-                  style={{ width: '100%', padding: '10px', borderRadius: '8px', background: 'rgba(15, 23, 42, 0.8)', border: '1px solid var(--border-glass)', color: '#fff' }}
+                  style={{ width: '100%', padding: '10px', borderRadius: '8px', background: 'rgba(23, 19, 16, 0.8)', border: '1px solid var(--border-glass)', color: '#fff' }}
                 />
               </div>
 
@@ -936,11 +936,11 @@ export const AdminDashboard: React.FC = () => {
                   rows={3}
                   value={editDesc}
                   onChange={(e) => setEditDesc(e.target.value)}
-                  style={{ width: '100%', padding: '10px', borderRadius: '8px', background: 'rgba(15, 23, 42, 0.8)', border: '1px solid var(--border-glass)', color: '#fff' }}
+                  style={{ width: '100%', padding: '10px', borderRadius: '8px', background: 'rgba(23, 19, 16, 0.8)', border: '1px solid var(--border-glass)', color: '#fff' }}
                 />
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '10px' }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '0.8rem', color: '#cbd5e1', marginBottom: '4px' }}>Duration (min)</label>
                   <input
@@ -949,7 +949,7 @@ export const AdminDashboard: React.FC = () => {
                     min="1"
                     value={editDuration}
                     onChange={(e) => setEditDuration(parseInt(e.target.value, 10))}
-                    style={{ width: '100%', padding: '10px', borderRadius: '8px', background: 'rgba(15, 23, 42, 0.8)', border: '1px solid var(--border-glass)', color: '#fff' }}
+                    style={{ width: '100%', padding: '10px', borderRadius: '8px', background: 'rgba(23, 19, 16, 0.8)', border: '1px solid var(--border-glass)', color: '#fff' }}
                   />
                 </div>
                 <div>
@@ -958,7 +958,7 @@ export const AdminDashboard: React.FC = () => {
                     type="url"
                     value={editPoster}
                     onChange={(e) => setEditPoster(e.target.value)}
-                    style={{ width: '100%', padding: '10px', borderRadius: '8px', background: 'rgba(15, 23, 42, 0.8)', border: '1px solid var(--border-glass)', color: '#fff' }}
+                    style={{ width: '100%', padding: '10px', borderRadius: '8px', background: 'rgba(23, 19, 16, 0.8)', border: '1px solid var(--border-glass)', color: '#fff' }}
                   />
                 </div>
               </div>

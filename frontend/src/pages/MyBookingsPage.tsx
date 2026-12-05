@@ -106,7 +106,7 @@ export const MyBookingsPage: React.FC<MyBookingsPageProps> = ({
         );
       default:
         return (
-          <span className="badge" style={{ background: 'rgba(255, 255, 255, 0.08)', color: '#94A3B8' }}>
+          <span className="badge" style={{ background: 'rgba(255, 255, 255, 0.08)', color: '#bdb2a4' }}>
             {status}
           </span>
         );
@@ -118,13 +118,13 @@ export const MyBookingsPage: React.FC<MyBookingsPageProps> = ({
       {/* Page Header */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px', marginBottom: '28px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-          <div style={{ background: 'rgba(255, 90, 110, 0.15)', border: '1px solid rgba(255, 90, 110, 0.3)', padding: '12px', borderRadius: '14px' }}>
-            <Ticket size={28} color="#FF5A6E" />
+          <div style={{ background: 'rgba(240, 192, 136, 0.15)', border: '1px solid rgba(240, 192, 136, 0.3)', padding: '12px', borderRadius: '14px' }}>
+            <Ticket size={28} color="#f0c088" />
           </div>
           <div>
-            <h1 style={{ fontSize: '2rem', fontWeight: 900 }}>My Admission Passes</h1>
-            <p style={{ color: '#A7ADBC', fontSize: '0.9rem' }}>
-              Only your authorized purchases and validated seat reservations are stored here.
+            <h1 style={{ fontSize: '2rem', fontWeight: 700 }}>My bookings</h1>
+            <p style={{ color: '#bdb2a4', fontSize: '0.9rem' }}>
+              View your tickets and manage upcoming bookings.
             </p>
           </div>
         </div>
@@ -168,7 +168,7 @@ export const MyBookingsPage: React.FC<MyBookingsPageProps> = ({
           className={`btn ${activeTab === 'UPCOMING' ? 'btn-primary' : 'btn-outline'}`}
           style={{ padding: '8px 18px', fontSize: '0.88rem', borderRadius: '10px' }}
         >
-          Upcoming Experiences ({upcomingBookings.length})
+          Upcoming bookings ({upcomingBookings.length})
         </button>
         <button
           onClick={() => setActiveTab('PAST')}
@@ -182,13 +182,13 @@ export const MyBookingsPage: React.FC<MyBookingsPageProps> = ({
       {loadError ? (
           <div role="alert"><p>{loadError}</p><button onClick={fetchBookings}>Retry</button></div>
         ) : loading ? (
-        <div style={{ textAlign: 'center', padding: '60px', color: '#94A3B8' }}>Loading verified tickets...</div>
+        <div style={{ textAlign: 'center', padding: '60px', color: '#bdb2a4' }}>Loading verified tickets...</div>
       ) : displayBookings.length === 0 ? (
-        <div className="glass-panel" style={{ padding: '60px', textAlign: 'center', color: '#94A3B8' }}>
+        <div className="glass-panel" style={{ padding: '60px', textAlign: 'center', color: '#bdb2a4' }}>
           <Ticket size={48} style={{ opacity: 0.3, marginBottom: '16px' }} />
-          <h3 style={{ fontSize: '1.25rem', color: '#F7F8FC' }}>No {activeTab.toLowerCase()} bookings found</h3>
+          <h3 style={{ fontSize: '1.25rem', color: '#f5eee3' }}>No {activeTab.toLowerCase()} bookings found</h3>
           <p style={{ fontSize: '0.9rem', marginTop: '8px', maxWidth: '420px', margin: '8px auto 20px' }}>
-            Browse currently showing movies in Screen 1 and select your seats in 3D to reserve your experience.
+            Browse movies and choose a showtime to book your seats.
           </p>
           {onExploreMovies && (
             <button onClick={onExploreMovies} className="btn btn-primary" style={{ padding: '10px 20px' }}>
@@ -214,7 +214,7 @@ export const MyBookingsPage: React.FC<MyBookingsPageProps> = ({
             >
               <div style={{ flex: 1, minWidth: '240px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px', flexWrap: 'wrap' }}>
-                  <h3 style={{ fontSize: '1.35rem', fontWeight: 800 }}>{booking.movieTitle}</h3>
+                  <h3 style={{ fontSize: '1.35rem', fontWeight: 600 }}>{booking.movieTitle}</h3>
                   {getStatusBadge(booking.status)}
                   <span
                     style={{
@@ -224,7 +224,7 @@ export const MyBookingsPage: React.FC<MyBookingsPageProps> = ({
                       border: '1px solid rgba(255, 255, 255, 0.1)',
                       padding: '2px 8px',
                       borderRadius: '4px',
-                      color: '#94A3B8',
+                      color: '#bdb2a4',
                     }}
                     title={`Booking ID: ${booking.id}`}
                   >
@@ -232,9 +232,9 @@ export const MyBookingsPage: React.FC<MyBookingsPageProps> = ({
                   </span>
                 </div>
 
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '18px', color: '#A7ADBC', fontSize: '0.88rem', marginBottom: '12px' }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '18px', color: '#bdb2a4', fontSize: '0.88rem', marginBottom: '12px' }}>
                   <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-                    <MapPin size={14} color="#FF5A6E" /> {booking.screenName}
+                    <MapPin size={14} color="#f0c088" /> {booking.screenName}
                   </span>
                   <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
                     <Calendar size={14} />{' '}
@@ -253,7 +253,7 @@ export const MyBookingsPage: React.FC<MyBookingsPageProps> = ({
 
                 {/* Seat tags */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: '0.8rem', color: '#94A3B8' }}>Seats:</span>
+                  <span style={{ fontSize: '0.8rem', color: '#bdb2a4' }}>Seats:</span>
                   {booking.seats.map((seat) => (
                     <span
                       key={seat}
@@ -264,7 +264,7 @@ export const MyBookingsPage: React.FC<MyBookingsPageProps> = ({
                         borderRadius: '6px',
                         fontSize: '0.8rem',
                         fontWeight: 700,
-                        color: '#F7F8FC',
+                        color: '#f5eee3',
                       }}
                     >
                       {seat}
@@ -275,7 +275,7 @@ export const MyBookingsPage: React.FC<MyBookingsPageProps> = ({
 
               {/* Price and ticket button */}
               <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '8px' }}>
-                <div style={{ fontSize: '1.4rem', fontWeight: 900, color: '#38C98B' }}>
+                <div style={{ fontSize: '1.4rem', fontWeight: 700, color: '#38C98B' }}>
                   ₹{booking.totalAmount}
                 </div>
 

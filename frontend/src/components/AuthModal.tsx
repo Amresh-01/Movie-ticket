@@ -44,11 +44,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess, onCancel }) => 
 
   return (
     <div className="modal-overlay">
-      <div className="glass-panel modal-content" style={{ padding: '32px' }}>
-        <h3 style={{ fontSize: '1.4rem', fontWeight: 800, marginBottom: '6px' }}>
-          {isRegister ? 'Create an Account' : 'Welcome Back'}
+      <div role="dialog" aria-modal="true" aria-label="Sign in to book" className="glass-panel modal-content" style={{ padding: '32px' }}>
+        <h3 style={{ fontSize: '1.4rem', fontWeight: 600, marginBottom: '6px' }}>
+          {isRegister ? 'Create an Account' : 'Sign in'}
         </h3>
-        <p style={{ color: '#94a3b8', fontSize: '0.85rem', marginBottom: '24px' }}>
+        <p style={{ color: '#bdb2a4', fontSize: '0.85rem', marginBottom: '24px' }}>
           {isRegister
             ? 'Sign up to select and book your movie tickets.'
             : 'Sign in to confirm and manage your movie bookings.'}
@@ -77,7 +77,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess, onCancel }) => 
                 Full Name
               </label>
               <div style={{ position: 'relative' }}>
-                <User size={16} color="#94a3b8" style={{ position: 'absolute', left: '12px', top: '12px' }} />
+                <User size={16} color="#bdb2a4" style={{ position: 'absolute', left: '12px', top: '12px' }} />
                 <input
                   type="text"
                   required
@@ -88,7 +88,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess, onCancel }) => 
                     width: '100%',
                     padding: '10px 12px 10px 38px',
                     borderRadius: '8px',
-                    background: 'rgba(15, 23, 42, 0.8)',
+                    background: 'rgba(23, 19, 16, 0.8)',
                     border: '1px solid var(--border-glass)',
                     color: '#fff',
                   }}
@@ -102,7 +102,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess, onCancel }) => 
               Email Address
             </label>
             <div style={{ position: 'relative' }}>
-              <Mail size={16} color="#94a3b8" style={{ position: 'absolute', left: '12px', top: '12px' }} />
+              <Mail size={16} color="#bdb2a4" style={{ position: 'absolute', left: '12px', top: '12px' }} />
               <input
                 type="email"
                 required
@@ -113,7 +113,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess, onCancel }) => 
                   width: '100%',
                   padding: '10px 12px 10px 38px',
                   borderRadius: '8px',
-                  background: 'rgba(15, 23, 42, 0.8)',
+                  background: 'rgba(23, 19, 16, 0.8)',
                   border: '1px solid var(--border-glass)',
                   color: '#fff',
                 }}
@@ -126,7 +126,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess, onCancel }) => 
               Password
             </label>
             <div style={{ position: 'relative' }}>
-              <Lock size={16} color="#94a3b8" style={{ position: 'absolute', left: '12px', top: '12px' }} />
+              <Lock size={16} color="#bdb2a4" style={{ position: 'absolute', left: '12px', top: '12px' }} />
               <input
                 type="password"
                 required
@@ -137,7 +137,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess, onCancel }) => 
                   width: '100%',
                   padding: '10px 12px 10px 38px',
                   borderRadius: '8px',
-                  background: 'rgba(15, 23, 42, 0.8)',
+                  background: 'rgba(23, 19, 16, 0.8)',
                   border: '1px solid var(--border-glass)',
                   color: '#fff',
                 }}
@@ -156,7 +156,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess, onCancel }) => 
           </button>
         </form>
 
-        <div style={{ marginTop: '20px', textAlign: 'center', fontSize: '0.85rem', color: '#94a3b8' }}>
+        <div style={{ marginTop: '20px', textAlign: 'center', fontSize: '0.85rem', color: '#bdb2a4' }}>
           {isRegister ? 'Already have an account?' : "Don't have an account?"}{' '}
           <button
             onClick={() => {

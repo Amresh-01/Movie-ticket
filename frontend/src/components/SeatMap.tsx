@@ -66,7 +66,7 @@ export const SeatMap: React.FC<SeatMapProps> = ({
         <div
           style={{
             fontSize: '0.82rem',
-            color: '#94A3B8',
+            color: '#bdb2a4',
             marginBottom: '16px',
             display: 'flex',
             alignItems: 'center',
@@ -77,8 +77,8 @@ export const SeatMap: React.FC<SeatMapProps> = ({
             border: '1px solid rgba(255, 255, 255, 0.06)',
           }}
         >
-          <Eye size={14} color="#8B5CF6" />
-          <span>Click any 2D seat to select and preview its 3D eye-level sightline</span>
+          <Eye size={14} color="#c4a88a" />
+          <span>Select seats here. Open 3D view to preview the last seat you clicked.</span>
         </div>
       )}
 
@@ -108,7 +108,7 @@ export const SeatMap: React.FC<SeatMapProps> = ({
                       key={seat.seatId}
                       className={`seat-btn ${statusClass}`}
                       onClick={() => handleSeatClick(seat)}
-                      title={`Seat ${seat.row}${seat.number} • ${seat.status} (Click to select & preview in 3D)`}
+                      title={`Seat ${seat.row}${seat.number} • ${seat.status} `}
                     >
                       {isSelected ? <Check size={14} /> : seat.number}
                     </button>
@@ -132,7 +132,7 @@ export const SeatMap: React.FC<SeatMapProps> = ({
                       key={seat.seatId}
                       className={`seat-btn ${statusClass}`}
                       onClick={() => handleSeatClick(seat)}
-                      title={`Seat ${seat.row}${seat.number} • ${seat.status} (Click to select & preview in 3D)`}
+                      title={`Seat ${seat.row}${seat.number} • ${seat.status} `}
                     >
                       {isSelected ? <Check size={14} /> : seat.number}
                     </button>
