@@ -26,7 +26,7 @@ export const getShowById = asyncHandler(async (req: Request, res: Response) => {
     throw new ApiError(404, 'Show not found', [], 'SHOW_NOT_FOUND');
   }
 
-  res.json(new ApiResponse(200, { show }, 'Show details retrieved successfully'));
+  res.json(new ApiResponse(200, { show: { ...show, price: show.price.toFixed(2) } }, 'Show details retrieved successfully'));
 });
 
 export const getShowSeats = asyncHandler<AuthenticatedRequest>(async (req: AuthenticatedRequest, res: Response) => {
@@ -98,7 +98,7 @@ export const getShowSeats = asyncHandler<AuthenticatedRequest>(async (req: Authe
           posterUrl: show.movie.posterUrl,
           startTime: show.startTime,
           endTime: show.endTime,
-          price: show.price,
+          price: show.price.toFixed(2),
         },
         seats,
       },
@@ -154,7 +154,7 @@ export const createShow = asyncHandler(async (req: Request, res: Response) => {
     const id = randomUUID();
     const inserted = await tx.$executeRaw`
       INSERT INTO "Show" (id, "movieId", "screenId", "startTime", "endTime", price, "updatedAt")
-      VALUES (${id}, ${movieId}, ${screenId}, ${startDateTime}, ${endDateTime}, ${price}, CURRENT_TIMESTAMP)
+      VALUES (${id}, ${movieId}, ${screenId}, ${startDateTime}, ${endDateTime}, ${price}::numeric, CURRENT_TIMESTAMP)
       ON CONFLICT ON CONSTRAINT screen_schedule_exclusion DO NOTHING
     `;
     if (!inserted) throw new ApiError(409, 'Screen is occupied during this interval', [], 'SHOW_SCHEDULE_CONFLICT');
@@ -170,7 +170,7 @@ export const createShow = asyncHandler(async (req: Request, res: Response) => {
     return show;
   });
 
-  res.status(201).json(new ApiResponse(201, { show: createdShow }, 'Show created successfully'));
+  res.status(201).json(new ApiResponse(201, { show: { ...createdShow, price: createdShow.price.toFixed(2) } }, 'Show created successfully'));
 });
 
 export const getShowOccupancy = asyncHandler(async (req: Request, res: Response) => {
@@ -209,7 +209,15 @@ export const getShowOccupancy = asyncHandler(async (req: Request, res: Response)
 
   const totalSeats = show.showSeats.length || 80;
   const occupancyRate = totalSeats > 0 ? Number(((bookedCount / totalSeats) * 100).toFixed(1)) : 0;
-  const totalRevenue = Number(show.price) * bookedCount;
+  const ledger = await prisma.$queryRaw<Array<{ source: string; net: string }>>`
+    SELECT p.source::text, SUM(p.amount - COALESCE(r.amount, 0))::numeric(30,2)::text AS net
+    FROM "Payment" p JOIN "Booking" b ON b.id = p."bookingId"
+    LEFT JOIN "Refund" r ON r."paymentId" = p.id
+    WHERE b."showId" = ${id} AND p.status = 'SUCCESS'
+    GROUP BY p.source
+  `;
+  const totalRevenue = ledger.find(row => row.source === 'PROVIDER')?.net ?? '0.00';
+  const simulatedRevenue = ledger.find(row => row.source === 'SIMULATED')?.net ?? '0.00';
 
   // Retrieve bookings with customer details
   const confirmedBookings = await prisma.booking.findMany({
@@ -241,7 +249,7 @@ export const getShowOccupancy = asyncHandler(async (req: Request, res: Response)
     customerName: b.user.name,
     customerEmail: b.user.email,
     seats: b.seats.map((s) => `${s.seat.row}${s.seat.number}`),
-    totalAmount: Number(b.totalAmount),
+    totalAmount: b.totalAmount.toFixed(2),
     bookedAt: b.createdAt,
   }));
 
@@ -253,13 +261,14 @@ export const getShowOccupancy = asyncHandler(async (req: Request, res: Response)
         movieTitle: show.movie.title,
         startTime: show.startTime,
         endTime: show.endTime,
-        ticketPrice: show.price,
+        ticketPrice: show.price.toFixed(2),
         totalSeats,
         bookedCount,
         heldCount,
         availableCount,
         occupancyRate,
         totalRevenue,
+        simulatedRevenue,
         bookings: bookingsList,
       },
       'Occupancy report generated successfully'

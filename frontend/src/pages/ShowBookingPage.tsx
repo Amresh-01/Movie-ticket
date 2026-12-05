@@ -1,3 +1,4 @@
+import { seatSubtotal } from '../utils/money';
 import React, { useState, useEffect } from 'react';
 import { apiRequest } from '../api/client';
 import type { SeatInfo, ShowDetail, BookingReceipt, Movie } from '../types';
@@ -46,7 +47,7 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
   // Active Hold & Payment Modal state
   const [activeBookingId, setActiveBookingId] = useState<string | null>(null);
   const [holdSecondsLeft, setHoldSecondsLeft] = useState<number>(300);
-  const [totalAmount, setTotalAmount] = useState<number>(0);
+  const [totalAmount, setTotalAmount] = useState('0.00');
   const [showPaymentModal, setShowPaymentModal] = useState<boolean>(false);
   const [showAuthModal, setShowAuthModal] = useState<boolean>(false);
 
@@ -121,7 +122,7 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
     setHolding(true);
     const res = await apiRequest<{
       bookingId: string;
-      totalAmount: number;
+      totalAmount: string;
       expiresInSeconds: number;
     }>(`/shows/${showId}/hold`, {
       method: 'POST',
@@ -277,7 +278,7 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
               {new Date(show.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
             </span>
             <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-              ₹{Number(show.price).toFixed(2)} / seat
+              ₹{show.price} / seat
             </span>
           </div>
         </div>
@@ -289,7 +290,7 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
               Selected seats: <span style={{ color: '#FF5A6E', fontWeight: 800 }}>{selectedSeatLabels || 'None'}</span>
             </div>
             <div style={{ fontSize: '1.6rem', fontWeight: 900, color: '#38C98B' }}>
-              ₹{(selectedSeatIds.length * Number(show.price)).toFixed(2)}
+              ₹{seatSubtotal(show.price, selectedSeatIds.length)}
             </div>
           </div>
           <button
@@ -390,7 +391,7 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
             maxSelectable={6}
             movieTitle={show.movieTitle}
             moviePosterUrl={show.posterUrl || movie?.posterUrl || null}
-            seatPrice={Number(show.price)}
+            seatPrice={show.price}
             externalPreviewSeatId={previewSeatId}
             onResetExternalPreview={() => setPreviewSeatId(null)}
           />

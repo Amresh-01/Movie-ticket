@@ -81,8 +81,9 @@ export class BookingService {
           }
         }
 
-        const totalAmount = Number(show.price) * sortedSeatIds.length;
+        const totalAmount = show.price.times(sortedSeatIds.length);
 
+        if (totalAmount.gt('99999999.99')) throw new ApiError(400, 'Booking amount exceeds the supported range', [], 'AMOUNT_OUT_OF_RANGE');
         const booking = await tx.booking.create({
           data: {
             userId,
@@ -111,7 +112,7 @@ export class BookingService {
           bookingId: booking.id,
           showId: show.id,
           movieTitle: show.movie.title,
-          totalAmount,
+          totalAmount: totalAmount.toFixed(2),
           seatCount: sortedSeatIds.length,
           holdExpiresAt,
           expiresInSeconds: Math.floor((holdExpiresAt.getTime() - now.getTime()) / 1000),
@@ -159,7 +160,7 @@ export class BookingService {
       }
       const result = paymentStatus === 'SUCCESS' ? {
         bookingId, status: 'CONFIRMED', movieTitle: booking.show.movie.title,
-        seats: booking.snapshots.map(s => s.label), totalAmount: booking.totalAmount.toString(),
+        seats: booking.snapshots.map(s => s.label), totalAmount: booking.totalAmount.toFixed(2),
         startTime: booking.show.startTime.toISOString(), confirmedAt: now.toISOString(),
       } : { bookingId, status: 'PAYMENT_FAILED', message: 'Payment failed. Retry before the hold expires.',
         holdExpiresAt: booking.holdExpiresAt.toISOString(), remainingSeconds: Math.floor((booking.holdExpiresAt.getTime()-now.getTime())/1000) };
@@ -216,7 +217,7 @@ export class BookingService {
         where: { id: bookingId },
         include: {
           show: true,
-          seats: true,
+          payment: true,
         },
       });
 
@@ -249,6 +250,10 @@ export class BookingService {
         where: { id: bookingId, status: 'CONFIRMED' },
         data: { status: BookingStatus.CANCELLED },
       });
+
+      if (booking.payment?.status === 'SUCCESS' && booking.payment.source === 'SIMULATED') {
+        await tx.refund.create({ data: { paymentId: booking.payment.id, amount: booking.payment.amount } });
+      }
 
       // Free seats immediately
       await tx.showSeat.updateMany({
@@ -297,7 +302,7 @@ export class BookingService {
       movieTitle: b.show.movie.title,
       screenName: b.show.screen.name,
       startTime: b.show.startTime,
-      totalAmount: b.totalAmount,
+      totalAmount: b.totalAmount.toFixed(2),
       status: b.status,
       holdExpiresAt: b.holdExpiresAt,
       seats: b.snapshots.map(s => s.label),

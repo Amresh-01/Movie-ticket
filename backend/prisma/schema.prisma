@@ -137,7 +137,21 @@ model Booking {
   @@index([showId])
 }
 
+enum PaymentSource {
+  SIMULATED
+  PROVIDER
+}
+
+model Refund {
+  paymentId String @id
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  amount Decimal @db.Decimal(10, 2)
+  createdAt DateTime @default(now())
+}
+
 model Payment {
+  source PaymentSource @default(SIMULATED)
+  refund Refund?
   id             String        @id @default(uuid())
   bookingId      String        @unique
   booking        Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)

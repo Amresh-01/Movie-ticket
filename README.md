@@ -374,3 +374,9 @@ SELECT a.id, b.id, a."screenId"
 FROM "Show" a JOIN "Show" b ON a."screenId" = b."screenId" AND a.id < b.id
 WHERE a."startTime" < b."endTime" AND b."startTime" < a."endTime";
 ```
+
+### Prices and revenue
+
+The API returns monetary amounts as two-decimal rupee strings. Prices must be positive and at most 99999999.99. Booking totals use Decimal arithmetic. Checkout displays the amount quoted by the server.
+
+Occupancy reports sum successful payments less recorded refunds by source. Existing payments are classified as simulated. Cancelling a simulated sale records one full simulated refund. Historical cancelled bookings retain their recorded payment and refund history. Provider capture and refund processing are part of the later payment integration.

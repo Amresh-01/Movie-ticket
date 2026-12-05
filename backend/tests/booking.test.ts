@@ -112,6 +112,50 @@ describe('PostgreSQL booking invariants', () => {
     expect(await db.payment.count({ where: { bookingId: id } })).toBe(paid ? 1 : 0);
   }, 15000);
 
+  it('reports exact simulated net and records one refund on cancellation', async () => {
+    const f = await fixture();
+    const admin = await account(Role.ADMIN);
+    const report = async () => (await request(app).get('/api/shows/' + f.show.id + '/occupancy')
+      .set('Authorization', admin).expect(200)).body.data;
+    await db.show.update({ where: { id: f.show.id }, data: { price: '0.10' } });
+    const first = await db.showSeat.findFirstOrThrow({ where: { showId: f.show.id } });
+    const seatIds = [first.seatId];
+    for (const number of [2, 3]) {
+      const seat = await db.seat.create({ data: { screenId: f.show.screenId, row: 'A', number } });
+      await db.showSeat.create({ data: { showId: f.show.id, seatId: seat.id } });
+      seatIds.push(seat.id);
+    }
+    const held = await request(app).post('/api/shows/' + f.show.id + '/hold')
+      .set('Authorization', f.token).send({ seatIds }).expect(201);
+    expect(held.body.data.totalAmount).toBe('0.30');
+    const id = held.body.data.bookingId;
+    await request(app).post('/api/bookings/' + id + '/pay').set('Authorization', f.token)
+      .send({ status: 'FAILED' }).expect(200);
+    expect((await report()).simulatedRevenue).toBe('0.00');
+    await f.action(id, 'pay').expect(200);
+    await db.show.update({ where: { id: f.show.id }, data: { price: 80 } });
+    expect(await report()).toMatchObject({ totalRevenue: '0.00', simulatedRevenue: '0.30' });
+    await f.action(id, 'cancel').expect(200);
+    await f.action(id, 'cancel').expect(400);
+    expect((await report()).simulatedRevenue).toBe('0.00');
+    const payment = await db.payment.findUniqueOrThrow({ where: { bookingId: id }, include: { refund: true } });
+    expect(payment.refund?.amount.toFixed(2)).toBe('0.30');
+  });
+
+  it('counts only recorded provider payments and subtracts recorded refunds', async () => {
+    const f = await fixture();
+    const admin = await account(Role.ADMIN);
+    const id = await f.reserve();
+    await db.booking.update({ where: { id }, data: { status: 'CONFIRMED' } });
+    const net = async () => (await request(app).get('/api/shows/' + f.show.id + '/occupancy')
+      .set('Authorization', admin).expect(200)).body.data.totalRevenue;
+    expect(await net()).toBe('0.00');
+    const payment = await db.payment.create({ data: { bookingId: id, source: 'PROVIDER', status: 'SUCCESS', amount: '12.30' } });
+    expect(await net()).toBe('12.30');
+    await db.refund.create({ data: { paymentId: payment.id, amount: '1.25' } });
+    expect(await net()).toBe('11.05');
+  });
+
   it('sweepers reclaim abandoned holds concurrently', async () => {
     const f = await fixture();
     const id = await f.reserve();

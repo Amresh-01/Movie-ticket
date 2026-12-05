@@ -12,7 +12,7 @@ interface BookingRecord {
   customerName: string;
   customerEmail: string;
   seats: string[];
-  totalAmount: number;
+  totalAmount: string;
   bookedAt: string;
 }
 
@@ -25,7 +25,8 @@ interface OccupancyData {
   heldCount: number;
   availableCount: number;
   occupancyRate: string;
-  totalRevenue: number;
+  simulatedRevenue: string;
+  totalRevenue: string;
   bookings?: BookingRecord[];
 }
 
@@ -51,7 +52,7 @@ export const AdminDashboard: React.FC = () => {
   // New Show Form State
   const [showMovieId, setShowMovieId] = useState<string>('');
   const [showStartTime, setShowStartTime] = useState<string>('');
-  const [showPrice, setShowPrice] = useState<number>(12.5);
+  const [showPrice, setShowPrice] = useState('12.50');
   const [formFeedback, setFormFeedback] = useState<{ message: string; isError: boolean } | null>(null);
 
   // New Movie Form State
@@ -99,7 +100,7 @@ export const AdminDashboard: React.FC = () => {
         screenId,
         wallTime: showStartTime,
         timeZone: screen.timeZone,
-        price: Number(showPrice),
+        price: showPrice,
       }),
     });
 
@@ -430,11 +431,11 @@ export const AdminDashboard: React.FC = () => {
               </label>
               <input
                 type="number"
-                step="0.5"
+                step="0.01"
                 min="1"
                 required
                 value={showPrice}
-                onChange={(e) => setShowPrice(parseFloat(e.target.value))}
+                onChange={(e) => setShowPrice(e.target.value)}
                 style={{
                   width: '100%',
                   padding: '10px',
@@ -698,8 +699,9 @@ export const AdminDashboard: React.FC = () => {
                 <div style={{ fontSize: '1.6rem', fontWeight: 800, color: '#818cf8' }}>{occupancy.occupancyRate}</div>
               </div>
               <div style={{ background: 'rgba(15, 23, 42, 0.6)', padding: '16px', borderRadius: '12px' }}>
-                <span style={{ fontSize: '0.8rem', color: '#94a3b8' }}>Total Revenue</span>
-                <div style={{ fontSize: '1.6rem', fontWeight: 800, color: '#10b981' }}>₹{occupancy.totalRevenue.toFixed(2)}</div>
+                <span style={{ fontSize: '0.8rem', color: '#94a3b8' }}>Net revenue</span>
+                <div style={{ fontSize: '1.6rem', fontWeight: 800, color: '#10b981' }}>₹{occupancy.totalRevenue}</div>
+                <small>Simulated net ₹{occupancy.simulatedRevenue}</small>
               </div>
             </div>
 
@@ -751,7 +753,7 @@ export const AdminDashboard: React.FC = () => {
                             </div>
                           </td>
                           <td style={{ padding: '10px 12px', fontWeight: 700, color: '#10B981' }}>
-                            ₹{b.totalAmount.toFixed(2)}
+                            ₹{b.totalAmount}
                           </td>
                           <td style={{ padding: '10px 12px', color: '#94A3B8' }}>
                             {new Date(b.bookedAt).toLocaleTimeString([], {

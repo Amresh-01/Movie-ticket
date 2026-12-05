@@ -13,7 +13,7 @@ export interface ShowBrief {
   screenId: string;
   startTime: string;
   endTime: string;
-  price: string | number;
+  price: string;
   availableSeatsCount?: number;
   totalSeats?: number;
 }
@@ -52,7 +52,7 @@ export interface ShowDetail {
   posterUrl?: string | null;
   startTime: string;
   endTime: string;
-  price: string | number;
+  price: string;
   screenName?: string;
 }
 
@@ -61,7 +61,7 @@ export interface BookingReceipt {
   movieTitle: string;
   screenName: string;
   startTime: string;
-  totalAmount: string | number;
+  totalAmount: string;
   status: 'HELD' | 'RELEASED' | 'CONFIRMED' | 'CANCELLED' | 'EXPIRED';
   holdExpiresAt: string;
   seats: string[];

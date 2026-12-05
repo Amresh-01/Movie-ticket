@@ -26,7 +26,9 @@ export const createShowSchema = z.object({
   startTime: z.string().datetime().optional(),
   wallTime: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/).optional(),
   timeZone: z.string().min(1).optional(),
-  price: z.number().positive('Price must be greater than zero'),
+  price: z.union([z.string(), z.number()]).transform(String)
+    .pipe(z.string().regex(/^(?:0|[1-9]\d{0,7})(?:\.\d{1,2})?$/, 'Use a price with up to two decimal places')
+      .refine(value => /[1-9]/.test(value), 'Price must be positive')),
 }).refine(v => v.startTime ? !v.wallTime && !v.timeZone : Boolean(v.wallTime && v.timeZone),
   'Supply either startTime in UTC or wallTime and timeZone');
 

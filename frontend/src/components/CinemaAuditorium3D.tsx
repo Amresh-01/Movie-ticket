@@ -31,7 +31,7 @@ interface CinemaAuditorium3DProps {
   maxSelectable?: number;
   movieTitle?: string;
   moviePosterUrl?: string | null;
-  seatPrice?: number;
+  seatPrice?: string;
   externalPreviewSeatId?: string | null;
   onResetExternalPreview?: () => void;
 }
@@ -658,7 +658,7 @@ export const CinemaAuditorium3D: React.FC<CinemaAuditorium3DProps> = ({
   maxSelectable = 6,
   movieTitle = 'Gladiator II',
   moviePosterUrl,
-  seatPrice = 14.5,
+  seatPrice = '14.50',
   externalPreviewSeatId,
   onResetExternalPreview,
 }) => {
@@ -1017,7 +1017,7 @@ export const CinemaAuditorium3D: React.FC<CinemaAuditorium3DProps> = ({
               </strong>
             </span>
             <span style={{ fontSize: '1.1rem', fontWeight: 800, color: '#F7F8FC' }}>
-              ${seatPrice.toFixed(2)}
+              ₹{seatPrice}
             </span>
           </div>
 

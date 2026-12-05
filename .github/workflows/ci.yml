@@ -26,6 +26,7 @@ jobs:
       - run: npm run build:backend
       - run: npm exec -w backend -- tsc -p tsconfig.test.json
       - run: node frontend/node_modules/oxlint/bin/oxlint backend/src backend/tests frontend/src
+      - run: node --experimental-strip-types --test frontend/tests/money.test.mjs
       - run: npm run build:frontend
       - run: npm exec -w backend -- prisma migrate deploy
       - run: psql postgresql://postgres:test@localhost:5432/cinespot_test -f backend/tests/lifecycle-migration.sql

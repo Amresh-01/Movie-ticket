@@ -45,6 +45,7 @@ export const getMovies = asyncHandler(async (req: Request, res: Response) => {
       const { showSeats, ...showRest } = show;
       return {
         ...showRest,
+        price: show.price.toFixed(2),
         availableSeatsCount,
         totalSeats: show.showSeats.length,
       };
@@ -96,6 +97,7 @@ export const getMovieById = asyncHandler(async (req: Request, res: Response) => 
       const { showSeats, ...showRest } = show;
       return {
         ...showRest,
+        price: show.price.toFixed(2),
         availableSeatsCount,
         totalSeats: show.showSeats.length,
       };

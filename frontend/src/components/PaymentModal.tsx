@@ -4,7 +4,7 @@ import { CheckCircle2, XCircle, AlertCircle, Lock } from 'lucide-react';
 
 interface PaymentModalProps {
   bookingId: string;
-  totalAmount: number;
+  totalAmount: string;
   expiresInSeconds: number;
   movieTitle: string;
   selectedSeatCount: number;
@@ -42,8 +42,6 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
     setProcessing(false);
   };
 
-  const serviceFee = 1.5;
-  const grandTotal = Number(totalAmount) + serviceFee;
 
   return (
     <div
@@ -134,11 +132,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '0.9rem' }}>
               <span style={{ color: '#A7ADBC' }}>Tickets ({selectedSeatCount})</span>
-              <span style={{ fontWeight: 600, color: '#F7F8FC' }}>₹{Number(totalAmount).toFixed(2)}</span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px', fontSize: '0.9rem' }}>
-              <span style={{ color: '#A7ADBC' }}>Cinema Booking Fee</span>
-              <span style={{ fontWeight: 600, color: '#F7F8FC' }}>₹{serviceFee.toFixed(2)}</span>
+              <span style={{ fontWeight: 600, color: '#F7F8FC' }}>₹{totalAmount}</span>
             </div>
             <div
               style={{
@@ -150,7 +144,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
               }}
             >
               <span style={{ fontWeight: 700, color: '#F7F8FC' }}>Total Amount</span>
-              <span style={{ fontWeight: 900, color: '#38C98B' }}>₹{grandTotal.toFixed(2)}</span>
+              <span style={{ fontWeight: 900, color: '#38C98B' }}>₹{totalAmount}</span>
             </div>
           </div>
 
