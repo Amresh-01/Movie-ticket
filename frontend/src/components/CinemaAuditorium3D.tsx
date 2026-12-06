@@ -17,13 +17,16 @@ interface Props {
 
 function ContextLoss({ onFallback }: { onFallback?: () => void }) {
   const gl = useThree(state => state.gl);
+  const invalidate = useThree(state => state.invalidate);
   const fallback = useRef(onFallback);
   fallback.current = onFallback;
   useEffect(() => {
     const listener = (event: Event) => { event.preventDefault(); fallback.current?.(); };
     gl.domElement.addEventListener('webglcontextlost', listener);
-    return () => gl.domElement.removeEventListener('webglcontextlost', listener);
-  }, [gl]);
+    const visible = () => { if (!document.hidden) invalidate(); };
+    document.addEventListener('visibilitychange', visible);
+    return () => { gl.domElement.removeEventListener('webglcontextlost', listener); document.removeEventListener('visibilitychange', visible); };
+  }, [gl, invalidate]);
   return null;
 }
 
@@ -41,17 +44,37 @@ function Chairs({ layout, selected, onSelect, onHover, hideLabels }: {
   const base = useRef<THREE.InstancedMesh>(null);
   const arms = useRef<THREE.InstancedMesh>(null);
   const hitboxes = useRef<THREE.InstancedMesh>(null);
+  const invalidate = useThree(state => state.invalidate);
+  const colors = useRef<THREE.Color[]>([]);
+  const targets = useRef<THREE.Color[]>([]);
+  const animating = useRef(false);
+  useFrame((_, delta) => {
+    if (!animating.current || document.hidden) return;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let pending = false;
+    colors.current.forEach((color, i) => {
+      color.lerp(targets.current[i], reduced ? 1 : 1 - Math.exp(-Math.min(delta, .05) * 24));
+      const target = targets.current[i];
+      if (Math.abs(color.r - target.r) + Math.abs(color.g - target.g) + Math.abs(color.b - target.b) > .001) pending = true;
+      back.current?.setColorAt(i, color); base.current?.setColorAt(i, color);
+    });
+    for (const mesh of [back.current, base.current]) if (mesh?.instanceColor) mesh.instanceColor.needsUpdate = true;
+    animating.current = pending;
+    if (pending) invalidate();
+  });
   useEffect(() => {
     const transform = new THREE.Object3D();
     const color = new THREE.Color();
     layout.forEach((seat, i) => {
       const state = seatState(seat, selected);
       color.set(seatStates.find(item => item.state === state)!.color);
+      targets.current[i] = color.clone();
+      colors.current[i] ??= color.clone();
       for (const [mesh, y, z] of [[back.current, .78, .2], [base.current, .43, -.05]] as const) {
         transform.position.set(seat.x, seat.y + y, seat.z + z);
         transform.updateMatrix();
         mesh!.setMatrixAt(i, transform.matrix);
-        mesh!.setColorAt(i, color);
+        mesh!.setColorAt(i, colors.current[i]);
       }
       for (const side of [-1, 1]) {
         transform.position.set(seat.x + side * .3, seat.y + .56, seat.z);
@@ -68,7 +91,11 @@ function Chairs({ layout, selected, onSelect, onHover, hideLabels }: {
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       mesh.computeBoundingSphere();
     }
-  }, [layout, selected]);
+    colors.current.length = layout.length;
+    targets.current.length = layout.length;
+    animating.current = true;
+    invalidate();
+  }, [layout, selected, invalidate]);
   const click = (event: ThreeEvent<MouseEvent>) => {
     event.stopPropagation();
     if (event.delta > 5 || event.instanceId === undefined) return;
@@ -156,7 +183,7 @@ function Camera({ preview, reset, skip, bounds, onReady }: {
   const first = useRef(true);
   useEffect(() => { move.current = true; setTransitioning(true); start.current = 0; invalidate(); }, [destination, target, skip, invalidate]);
   useFrame(({ camera }, delta) => {
-    if (!controls.current) return;
+    if (!controls.current || document.hidden) return;
     if (move.current) {
       if (!start.current) { origin.current.copy(camera.position); originTarget.current.copy(controls.current.target); }
       invalidate();
@@ -182,6 +209,19 @@ function Camera({ preview, reset, skip, bounds, onReady }: {
 }
 
 function Screen() {
+  const image = useMemo(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1024; canvas.height = 384;
+    const context = canvas.getContext('2d')!;
+    context.fillStyle = '#e4d8c2'; context.fillRect(0, 0, 1024, 384);
+    context.fillStyle = '#493a2c'; context.textAlign = 'center'; context.font = '48px Georgia';
+    context.fillText('CineSpot', 512, 185);
+    context.font = '20px sans-serif'; context.fillText('Screen view', 512, 228);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    return texture;
+  }, []);
+  useEffect(() => () => image.dispose(), [image]);
   const geometry = useMemo(() => {
     const plane = new THREE.PlaneGeometry(14.2, 5.2, 32, 1);
     const positions = plane.attributes.position;
@@ -190,7 +230,7 @@ function Screen() {
     return plane;
   }, []);
   useEffect(() => () => geometry.dispose(), [geometry]);
-  return <mesh position={[0, 3, -8]} geometry={geometry}><meshBasicMaterial color="#eee1c7" side={THREE.DoubleSide} /></mesh>;
+  return <mesh position={[0, 3, -8]} geometry={geometry}><meshBasicMaterial map={image} side={THREE.DoubleSide} /></mesh>;
 }
 
 function Room({ layout, bounds }: { layout: AuditoriumSeat[]; bounds: { width: number; depth: number; height: number } }) {
@@ -250,7 +290,7 @@ export function CinemaAuditorium3D({ seats, selectedSeatIds, onToggleSeat, maxSe
   return <section className="auditorium" aria-label="3D auditorium">
     <div className="auditorium-toolbar">
       <p>{preview ? 'View from ' + preview.row + preview.number : 'Drag to orbit · Pinch or scroll to zoom'}</p>
-      {preview ? <button className="btn btn-outline" onClick={() => { setPreviewId(null); setMoving(true); setSkip(false); }}>Back to auditorium</button>
+      {preview ? <button className="btn btn-outline" onClick={() => { setPreviewId(null); setMoving(true); setSkip(false); }}>Back to overview</button>
         : <button className="btn btn-outline" onClick={() => { setReset(value => value + 1); setMoving(true); }}>Overview</button>}
       {moving && <button className="btn btn-outline" onClick={() => setSkip(true)}>Skip transition</button>}
     </div>

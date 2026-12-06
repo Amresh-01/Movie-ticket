@@ -553,3 +553,13 @@ body:has(.booking-selection) main { padding-bottom: 140px !important; }
   .auditorium-toolbar label { width: 100%; }
 }
 .cinema-screen-arc { filter: none; border-color: #cbbfb1; }
+
+/* One quiet interaction vocabulary; errors and submissions never wait for it. */
+button, a, input, select { transition-property: background-color, border-color, color, box-shadow; transition-duration: 140ms; transition-timing-function: ease-out; }
+button:active:not(:disabled) { filter: brightness(.9); }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid #f0c088; outline-offset: 3px; }
+.catalog-art img, .detail-art img { animation: artwork-in 180ms ease-out; }
+@keyframes artwork-in { from { opacity: 0; } to { opacity: 1; } }
+.catalog-state, .cinema-state { min-height: 180px; }
+.modal-overlay, .payment-dialog { max-height: 100dvh; overflow-y: auto; }
+@media (prefers-reduced-motion: reduce) { .catalog-art img, .detail-art img { animation: none; } }
