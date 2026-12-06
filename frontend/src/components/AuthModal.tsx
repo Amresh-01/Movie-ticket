@@ -1,6 +1,7 @@
 import { useDialog } from './useDialog';
 import { motion } from 'motion/react';
 import { dialogMotion } from './Motion';
+import { PasswordResetForm } from './PasswordResetForm';
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../api/client';
@@ -19,6 +20,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess, onCancel }) => 
   const [password, setPassword] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
+  const [resetting, setResetting] = useState(false);
 
   const dialogRef = useDialog(onCancel, loading);
 
@@ -50,6 +52,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess, onCancel }) => 
   return (
     <motion.div {...dialogMotion} className="modal-overlay">
       <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Sign in to book" className="glass-panel modal-content" style={{ padding: '32px' }}>
+        {resetting ? <PasswordResetForm onBack={() => setResetting(false)} /> : <>
         <h3 style={{ fontSize: '1.4rem', fontWeight: 600, marginBottom: '6px' }}>
           {isRegister ? 'Create an Account' : 'Sign in'}
         </h3>
@@ -188,6 +191,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess, onCancel }) => 
         >
           Cancel
         </button>
+        {!isRegister && <button className="btn btn-outline" type="button" disabled={loading} onClick={() => { setResetting(true); setPassword(''); }}>Forgot password?</button>}
+        </>}
       </div>
     </motion.div>
   );

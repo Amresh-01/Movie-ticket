@@ -260,6 +260,35 @@ async function main() {
     assert.equal(await page.getByLabel('Email address').inputValue(),'fixture@example.test');
     await page.screenshot({path:path.join(output,'mobile-auth-short-viewport.png'),fullPage:true});
     report.push('390x460 compressed viewport: sign-in busy state, immediate error, preserved values; native keyboard not emulated');
+    let resetRequests = 0, acceptReset = false;
+    await page.route('**/api/auth/forgot-password', route=>route.fulfill({status:202,contentType:'application/json',body:JSON.stringify({success:true,data:{retryAfterSeconds:60}})}));
+    await page.route('**/api/auth/reset-password', route=>{
+      resetRequests++;
+      return route.fulfill({status:acceptReset?200:400,contentType:'application/json',body:JSON.stringify(acceptReset?{success:true,data:{}}:{success:false,error:{code:'RESET_CODE_INVALID',message:'Code is invalid or expired. Request a new code.'}})});
+    });
+    await page.getByRole('button',{name:'Forgot password?',exact:true}).tap();
+    await page.getByLabel('Email address').fill('fixture@example.test');
+    await page.getByRole('button',{name:'Send reset code',exact:true}).tap();
+    await page.getByLabel('Email code').waitFor();
+    assert.equal(await page.getByLabel('Email code').getAttribute('autocomplete'),'one-time-code');
+    assert.equal(await page.getByRole('button',{name:/Resend in/}).isDisabled(),true);
+    await page.screenshot({path:path.join(output,'mobile-password-reset.png'),fullPage:true});
+    await page.getByLabel('Email code').fill('001234');
+    await page.getByLabel('New password',{exact:true}).fill('fixture-new-password');
+    await page.getByLabel('Confirm new password').fill('different-password');
+    await page.getByRole('button',{name:'Reset password',exact:true}).tap();
+    await page.getByText('Passwords do not match.',{exact:true}).waitFor();
+    assert.equal(resetRequests,0);
+    await page.getByLabel('Confirm new password').fill('fixture-new-password');
+    await page.getByRole('button',{name:'Reset password',exact:true}).tap();
+    await page.getByText('Code is invalid or expired. Request a new code.',{exact:true}).waitFor();
+    assert.equal(await page.getByLabel('Email code').inputValue(),'001234');
+    acceptReset = true;
+    await page.getByRole('button',{name:'Reset password',exact:true}).tap();
+    await page.getByRole('heading',{name:'Password changed',exact:true}).waitFor();
+    await page.getByRole('button',{name:'Back to sign in',exact:true}).tap();
+    await page.getByRole('button',{name:'Forgot password?',exact:true}).waitFor();
+    report.push('Forgot password: OTP entry, resend cooldown, mismatch prevention, rejected code retry, success and return to sign in');
    }
    assert.deepEqual(errors,[]);
    await context.close();
