@@ -1,3 +1,4 @@
+import { useDialog } from './useDialog';
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../api/client';
@@ -16,6 +17,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess, onCancel }) => 
   const [password, setPassword] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
+
+  const dialogRef = useDialog(onCancel, loading);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -44,7 +47,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess, onCancel }) => 
 
   return (
     <div className="modal-overlay">
-      <div role="dialog" aria-modal="true" aria-label="Sign in to book" className="glass-panel modal-content" style={{ padding: '32px' }}>
+      <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Sign in to book" className="glass-panel modal-content" style={{ padding: '32px' }}>
         <h3 style={{ fontSize: '1.4rem', fontWeight: 600, marginBottom: '6px' }}>
           {isRegister ? 'Create an Account' : 'Sign in'}
         </h3>

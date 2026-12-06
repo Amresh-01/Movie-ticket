@@ -85,6 +85,15 @@ describe('PostgreSQL booking invariants', () => {
     await f.hold(await account()).expect(201);
   });
 
+  it('seat maps include the configured screen and venue zone', async () => {
+    const f = await fixture();
+    const screen = await db.screen.findUniqueOrThrow({ where: { id: f.show.screenId } });
+    const response = await request(app).get('/api/shows/' + f.show.id + '/seats').expect(200);
+    expect(response.body.data.show.screenName).toBe(screen.name);
+    expect(response.body.data.show.timeZone).toBe(screen.timeZone);
+    expect(response.body.data.seats).toHaveLength(1);
+  });
+
   it('released booking cannot be paid', async () => {
     const f = await fixture();
     const id = await f.reserve();

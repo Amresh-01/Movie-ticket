@@ -54,6 +54,7 @@ export interface ShowDetail {
   endTime: string;
   price: string;
   screenName?: string;
+  timeZone?: string;
 }
 
 export interface BookingReceipt {

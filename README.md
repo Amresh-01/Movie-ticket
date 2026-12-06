@@ -390,3 +390,5 @@ API failures use a success flag of false and an error object containing code and
 The CI Flash sale job drives 500 distinct customers through 80 seats over five seconds against a disposable PostgreSQL 16 database. Winners pay through the simulator. The job summary publishes p50 and p95 by operation, request throughput, outcome counts, and independently verified database invariants. Measurements describe that runner and workload.
 
 For a local run, set DATABASE_URL to a disposable database named cinespot_flash_test, set JWT_SECRET and CORS_ALLOWED_ORIGINS, then build the backend and apply migrations. Prepare a fixture with node backend/flash-sale-fixture.cjs prepare /tmp/cinespot-fixture.json and start the backend with npm run start -w backend. Run FIXTURE_FILE=/tmp/cinespot-fixture.json k6 run load-tests/flash-sale.js, then node backend/flash-sale-fixture.cjs verify /tmp/cinespot-fixture.json. Delete the fixture file after the run because it contains test bearer tokens.
+
+The [auditorium implementation and verification notes](docs/AUDITORIUM.md) describe the 2D/3D interactions, fixture browser checks, screenshots and measurement limits.

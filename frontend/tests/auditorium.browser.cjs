@@ -1,0 +1,212 @@
+const { chromium } = require('playwright');
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+const THREE = require('three');
+const root = path.resolve(__dirname, '../dist');
+const output = process.env.UI_OUTPUT || path.resolve(__dirname, '../../..', 'artifacts/auditorium');
+fs.mkdirSync(output, {recursive:true});
+const report = [];
+const server = http.createServer((req,res) => {
+  const url = new URL(req.url, 'http://localhost').pathname;
+  const file = url.startsWith('/assets/') ? path.join(root,'assets',path.basename(url)) : path.join(root,'index.html');
+  const type = {'.js':'text/javascript','.css':'text/css','.html':'text/html'}[path.extname(file)] || 'application/octet-stream';
+  res.writeHead(200, {'Content-Type':type});res.end(fs.readFileSync(file));
+});
+async function main() {
+ await new Promise(resolve => server.listen(4179,'127.0.0.1',resolve));
+ const browser = await chromium.launch({executablePath:process.env.CHROME_PATH || undefined, headless:true,
+   args:['--no-proxy-server','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+ try {
+  for(const mobile of [false,true]) {
+   const context = await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1440,height:1000},hasTouch:mobile,isMobile:mobile,reducedMotion:mobile?'reduce':'no-preference'});
+   const page = await context.newPage();
+   const errors=[]; page.on('pageerror',e=>errors.push(e.message));
+   const seats=Array.from({length:80},(_,i)=>({seatId:'seat-'+i,showSeatId:'ss-'+i,row:String.fromCharCode(65+Math.floor(i/10)),number:i%10+1,status:i===9?'BOOKED':i===8?'HELD':'AVAILABLE',holdExpiresInSeconds:null}));
+   const show={id:'fixture',movieId:'movie',movieTitle:'Afterlight',screenName:'Screen Two',timeZone:'Asia/Kolkata',price:'150.00',startTime:'2030-12-07T13:30:00Z',endTime:'2030-12-07T15:30:00Z'};
+   let conflict=false,releaseFail=false,expiry=300000,heldIds=[],holdDeadline=0;
+   await page.addInitScript(()=>localStorage.setItem('token','fixture-only'));
+   await page.addInitScript(() => {
+    const names = new WeakMap();
+    const originalLocation = WebGL2RenderingContext.prototype.getUniformLocation;
+    const originalMatrix = WebGL2RenderingContext.prototype.uniformMatrix4fv;
+    WebGL2RenderingContext.prototype.getUniformLocation = function(program,name) {
+      const location = originalLocation.call(this,program,name);
+      if(location) names.set(location,name);
+      return location;
+    };
+    WebGL2RenderingContext.prototype.uniformMatrix4fv = function(location,transpose,value,...rest) {
+      if(names.get(location)==='viewMatrix') window.fixtureCameraView = Array.from(value);
+      return originalMatrix.call(this,location,transpose,value,...rest);
+    };
+   });
+   await page.route('**/api/**',async route=>{
+    const url=new URL(route.request().url());let status=200;let data;
+    if(url.pathname.endsWith('/auth/me'))data={user:{id:'customer',name:'Fixture customer',email:'fixture@example.test',role:'CUSTOMER'}};
+    else if(url.pathname.endsWith('/seats')){
+      if(holdDeadline && Date.now() >= holdDeadline) seats.forEach(s=>{if(s.status==='HELD_BY_YOU')s.status='AVAILABLE';});
+      data={show,seats};
+    }
+    else if(url.pathname.endsWith('/hold')){
+      if(conflict){status=409;seats[0].status='BOOKED';}
+      else {const ids=route.request().postDataJSON().seatIds;heldIds=ids;holdDeadline=Date.now()+expiry;ids.forEach(id=>seats.find(s=>s.seatId===id).status='HELD_BY_YOU');
+       data={bookingId:'fixture-booking',totalAmount:(ids.length*150).toFixed(2),holdExpiresAt:new Date(holdDeadline).toISOString(),expiresInSeconds:expiry/1000};}
+    } else if(url.pathname.endsWith('/release')){
+      if(releaseFail)status=500;else{seats.forEach(s=>{if(s.status==='HELD_BY_YOU')s.status='AVAILABLE';});data={message:'Released'};}
+    } else if(url.pathname.endsWith('/simulate-payment')){
+      const success=route.request().postDataJSON().status==='SUCCESS';
+      data=success?{bookingId:'fixture-booking',status:'CONFIRMED',movieTitle:show.movieTitle,totalAmount:(heldIds.length*150).toFixed(2),startTime:show.startTime,seats:heldIds.map(id=>{const seat=seats.find(s=>s.seatId===id);return seat.row+seat.number;}),confirmedAt:new Date().toISOString()}:{status:'PAYMENT_FAILED'};
+    } else data={bookings:[]};
+    await route.fulfill({status,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:JSON.stringify(status>=400?{success:false,error:{code:status===409?'SEAT_CURRENTLY_HELD':'INTERNAL_ERROR',message:status===409?'That seat was just taken. Choose another.':'Could not release. Try again.'}}:{success:true,data})});
+   });
+   await page.goto('http://127.0.0.1:4179/shows/fixture/seats');
+   const a1=page.getByRole('button',{name:'Seat A1, Available',exact:true});
+   await a1.waitFor();
+   assert.equal(await page.getByRole('button',{name:'Seat A10, Booked',exact:true}).isDisabled(),true);
+   if(mobile) await a1.tap();else await a1.click();
+   await page.getByText('₹150.00',{exact:true}).waitFor();
+   await page.screenshot({path:path.join(output,mobile?'mobile-seats.png':'desktop-seats.png'),fullPage:true});
+   report.push((mobile?'Mobile touch':'Desktop mouse')+' 2D selection and booked-seat exclusion passed');
+   if(!mobile) {
+    for (let number=2;number<=6;number++) await page.getByRole('button',{name:'Seat A'+number+', Available',exact:true}).click();
+    assert.equal(await page.getByRole('button',{name:'Seat A7, Available',exact:true}).isDisabled(),true);
+    for (let number=2;number<=6;number++) await page.getByRole('button',{name:'Seat A'+number+', Selected',exact:true}).click();
+    report.push('Maximum six seats enforced in the seat map');
+   }
+   if(!mobile){
+    await page.getByRole('button',{name:'3D view',exact:true}).click();
+    await page.locator('canvas').waitFor();
+    await page.locator('canvas').evaluate(element => element.scrollIntoView({block:'center'}));
+    await page.waitForTimeout(700);
+    const box = await page.locator('canvas').boundingBox();
+    const camera = new THREE.PerspectiveCamera(50, box.width / box.height, .05, 150);
+    camera.position.set(0, 9.5, 7.95);
+    camera.lookAt(0, 1.25, -1.525);
+    camera.updateMatrixWorld();
+    const point = new THREE.Vector3(-.8, 2.0, -.25).project(camera);
+    const selectionCamera = await page.evaluate(() => window.fixtureCameraView);
+    await page.mouse.click(box.x + (point.x + 1) * box.width / 2, box.y + (1 - point.y) * box.height / 2);
+    await page.waitForTimeout(100);
+    assert.deepEqual(await page.evaluate(() => window.fixtureCameraView),selectionCamera);
+    assert.notEqual(await page.getByRole('combobox',{name:'Choose a seat in 3D'}).inputValue(), 'seat-0');
+    assert.equal(await page.getByRole('button',{name:'Back to auditorium',exact:true}).count(),0);
+    report.push('3D mouse ray selects a chair without moving into preview');
+    await page.getByRole('combobox',{name:'Choose a seat in 3D'}).selectOption('seat-34');
+    if (!(await page.getByRole('button',{name:'Deselect seat',exact:true}).count())) {
+      await page.getByRole('button',{name:'Select seat',exact:true}).click();
+    }
+    await page.getByRole('button',{name:'Preview view',exact:true}).click();
+    await page.getByRole('button',{name:'Back to auditorium',exact:true}).waitFor();
+    await page.getByRole('button',{name:'Skip transition',exact:true}).click();
+    await page.waitForTimeout(1000);
+    await page.screenshot({path:path.join(output,'desktop-preview.png'),fullPage:true});
+    await page.getByRole('button',{name:'Back to auditorium',exact:true}).click();
+    await page.waitForTimeout(1000);
+    await page.screenshot({path:path.join(output,'desktop-auditorium.png'),fullPage:true});
+    const canvasBox = await page.locator('canvas').boundingBox();
+    await page.mouse.move(canvasBox.x + canvasBox.width / 2, canvasBox.y + canvasBox.height / 2);
+    await page.mouse.down();
+    const [timings] = await Promise.all([
+      page.evaluate(()=>new Promise(resolve=>{
+        const values=[];let last=performance.now();function frame(now){values.push(now-last);last=now;if(values.length===60)resolve(values.sort((a,b)=>a-b));else requestAnimationFrame(frame)}requestAnimationFrame(frame);
+      })),
+      page.mouse.move(canvasBox.x + canvasBox.width * .7, canvasBox.y + canvasBox.height * .65, {steps:60}),
+    ]);
+    await page.mouse.up();
+    await page.waitForTimeout(300);
+    const beforePoll = await page.evaluate(() => window.fixtureCameraView);
+    assert.equal(beforePoll?.length,16);
+    await page.waitForTimeout(3400);
+    const afterPoll = await page.evaluate(() => window.fixtureCameraView);
+    assert.deepEqual(beforePoll,afterPoll, 'availability polling must preserve the overview camera');
+    report.push('Orbit remains stable across availability polling');
+    for (const wheel of [-10000,10000]) {
+      await page.mouse.wheel(0,wheel);
+      await page.waitForTimeout(250);
+      const view = await page.evaluate(() => window.fixtureCameraView);
+      const position = new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().fromArray(view).invert());
+      assert.ok(position.y >= 4.49 && Math.abs(position.x) <= 6.01 && position.z >= -5.01 && position.z <= 9.96);
+    }
+    report.push('Extreme zoom stays above chair tops and inside the overview room bounds');
+    report.push('Browser frame intervals during software-WebGL orbit: p50 '+timings[30].toFixed(2)+' ms, p95 '+timings[57].toFixed(2)+' ms; these are not hardware GPU FPS');
+    await page.getByRole('button',{name:'Seat map',exact:true}).click();
+   }
+   await page.getByRole('button',{name:'Continue',exact:true}).click();
+   await page.getByRole('dialog',{name:'Review booking'}).waitFor();
+   await page.getByRole('button',{name:'Payment failure',exact:true}).click();
+   await page.getByText('Payment simulation failed as requested.',{exact:false}).waitFor();
+   await page.screenshot({path:path.join(output,mobile?'mobile-payment-failure.png':'desktop-payment-failure.png'),fullPage:true});
+   releaseFail=true;await page.getByRole('button',{name:'Cancel Hold & Release Seats',exact:true}).click();
+   await page.getByText('Could not release. Try again.',{exact:true}).waitFor();
+   releaseFail=false;await page.getByRole('button',{name:'Cancel Hold & Release Seats',exact:true}).click();
+   await page.getByRole('dialog').waitFor({state:'hidden'});
+   report.push('Payment failure preserves hold; failed release permits retry');
+   if(!mobile){
+    conflict=true;await page.getByRole('button',{name:'Seat A1, Available',exact:true}).click();
+    await page.getByRole('button',{name:'Continue',exact:true}).click();
+    await page.getByText('That seat was just taken. Choose another.',{exact:true}).waitFor();
+    assert.equal(await page.getByRole('button',{name:'Seat A1, Booked',exact:true}).isDisabled(),true);
+    report.push('409 conflict refreshes seat availability');
+    conflict=false;expiry=1500;
+    await page.getByRole('button',{name:'Seat A2, Available',exact:true}).click();
+    await page.getByRole('button',{name:'Continue',exact:true}).click();
+    await page.getByText('Your hold expired. Choose your seats again.',{exact:true}).waitFor();
+    report.push('Server expiry timestamp closes expired hold');
+    expiry=300000;
+    await page.getByRole('button',{name:'Seat A3, Available',exact:true}).click();
+    await page.getByRole('button',{name:'Continue',exact:true}).click();
+    await page.getByRole('button',{name:'Payment success',exact:true}).click();
+    await page.getByRole('heading',{name:'Booking Confirmed!',exact:true}).waitFor();
+    await page.getByText('Seat A3',{exact:true}).waitFor();
+    await page.screenshot({path:path.join(output,'desktop-confirmation.png'),fullPage:true});
+    report.push('Successful simulated payment displays the server-confirmed seat on the ticket');
+   }
+   if(mobile) {
+    await page.getByRole('button',{name:'3D view',exact:true}).tap();
+    await page.locator('canvas').waitFor();
+    await page.locator('canvas').evaluate(element => element.scrollIntoView({block:'center'}));
+    await page.waitForTimeout(800);
+    const box = await page.locator('canvas').boundingBox();
+    const camera = new THREE.PerspectiveCamera(50, box.width / box.height, .05, 150);
+    camera.position.set(0, 9.5, 7.95);
+    camera.lookAt(0, 1.25, -1.525);
+    camera.updateMatrixWorld();
+    const point = new THREE.Vector3(-.8, 2.0, -.25).project(camera);
+    await page.touchscreen.tap(box.x+(point.x+1)*box.width/2,box.y+(1-point.y)*box.height/2);
+    await page.waitForFunction(() => document.querySelector('[aria-label="Choose a seat in 3D"]')?.value);
+    assert.notEqual(await page.getByRole('combobox',{name:'Choose a seat in 3D'}).inputValue(),'');
+    await page.screenshot({path:path.join(output,'mobile-auditorium.png'),fullPage:true});
+    await page.getByRole('button',{name:'Preview view',exact:true}).tap();
+    await page.getByRole('button',{name:'Back to auditorium',exact:true}).waitFor();
+    await page.waitForTimeout(800);
+    await page.screenshot({path:path.join(output,'mobile-preview.png'),fullPage:true});
+    await page.getByRole('button',{name:'Back to auditorium',exact:true}).tap();
+    await page.evaluate(() => {
+      document.querySelector('canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext();
+    });
+    await page.getByText('3D view is unavailable. Continue with the seat map.',{exact:true}).waitFor();
+    assert.equal(await page.locator('canvas').count(),0);
+    report.push('WebGL context loss returns to the seat map');
+    await page.getByRole('button',{name:'Seat map',exact:true}).tap();
+    report.push('Mobile 3D tap selects a real chair; separate preview and return work');
+    await page.evaluate(() => {
+      const original = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function(type,...args) {
+        if (type === 'webgl2') return null;
+        return original.call(this,type,...args);
+      };
+    });
+    await page.getByRole('button',{name:'3D view',exact:true}).tap();
+    await page.getByText('3D view is unavailable. Continue with the seat map.',{exact:true}).waitFor();
+    assert.equal(await page.getByRole('button',{name:'Seat A1, Available',exact:true}).count(),1);
+    report.push('Mobile without WebGL retains complete 2D mode');
+   }
+   assert.deepEqual(errors,[]);
+   await context.close();
+  }
+ } finally {await browser.close();}
+ fs.writeFileSync(path.join(output,'verification.txt'),report.join('\n'));
+ console.log(report.join('\n'));
+}
+main().catch(error=>{console.error(error);process.exitCode=1}).finally(()=>server.close());

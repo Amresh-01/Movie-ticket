@@ -28,6 +28,15 @@ jobs:
       - run: node frontend/node_modules/oxlint/bin/oxlint backend/src backend/tests frontend/src
       - run: node --experimental-strip-types --test frontend/tests/*.test.mjs
       - run: npm run build:frontend
+      - run: npm exec -w frontend -- playwright install --with-deps chromium
+      - run: npm run test:ui -w frontend
+        env:
+          UI_OUTPUT: ${{ github.workspace }}/artifacts/auditorium
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: auditorium-screenshots
+          path: artifacts/auditorium
       - run: npm exec -w backend -- prisma migrate deploy
       - run: psql postgresql://postgres:test@localhost:5432/cinespot_test -f backend/tests/lifecycle-migration.sql
       - run: psql postgresql://postgres:test@localhost:5432/cinespot_test -f backend/tests/schedule-migration.sql

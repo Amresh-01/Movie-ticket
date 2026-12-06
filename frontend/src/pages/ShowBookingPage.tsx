@@ -1,8 +1,9 @@
 import { seatSubtotal } from '../utils/money';
-import React, { lazy, Suspense, useState, useEffect } from 'react';
+import React, { lazy, Suspense, useState, useEffect, useRef } from 'react';
 import { apiRequest } from '../api/client';
 import type { SeatInfo, ShowDetail, BookingReceipt, Movie } from '../types';
 const CinemaAuditorium3D = lazy(() => import('../components/CinemaAuditorium3D').then(module => ({ default: module.CinemaAuditorium3D })));
+import { Component, type ReactNode } from 'react';
 import { SeatMap } from '../components/SeatMap';
 import { PaymentModal } from '../components/PaymentModal';
 import { AuthModal } from '../components/AuthModal';
@@ -18,6 +19,13 @@ import {
 } from 'lucide-react';
 
 import { useParams, useNavigate } from 'react-router-dom';
+
+class ViewerFallback extends Component<{ children: ReactNode; onFailure: () => void }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch() { this.props.onFailure(); }
+  render() { return this.state.failed ? null : this.props.children; }
+}
 
 interface ShowBookingPageProps {
   showId?: string;
@@ -48,7 +56,7 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
 
   // Active Hold & Payment Modal state
   const [activeBookingId, setActiveBookingId] = useState<string | null>(null);
-  const [holdSecondsLeft, setHoldSecondsLeft] = useState<number>(300);
+  const [holdExpiresAt, setHoldExpiresAt] = useState('');
   const [totalAmount, setTotalAmount] = useState('0.00');
   const [showPaymentModal, setShowPaymentModal] = useState<boolean>(false);
   const [showAuthModal, setShowAuthModal] = useState<boolean>(false);
@@ -56,6 +64,9 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
   // View Mode: '3D' (Cinema Auditorium) or '2D' (Grid Map)
   const [viewMode, setViewMode] = useState<'3D' | '2D'>('2D');
   const [previewSeatId, setPreviewSeatId] = useState<string | null>(null);
+  const availabilityRequest = useRef(0);
+  const fetchingAvailability = useRef(false);
+  const screenMetadata = useRef<{ showId: string; name: string; timeZone: string } | null>(null);
 
   useEffect(() => {
     fetchSeatData(true);
@@ -63,31 +74,50 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
     // Live seat updates: Auto-refresh seat availability every 3 seconds
     // to catch real-time holds and bookings without manual page reload
     const interval = setInterval(() => {
-      fetchSeatData(false);
+      fetchSeatData(false, true);
     }, 3000);
 
-    return () => clearInterval(interval);
+    return () => { clearInterval(interval); availabilityRequest.current++; fetchingAvailability.current = false; };
   }, [showId]);
 
-  const fetchSeatData = async (isInitial = false) => {
+  const fetchSeatData = async (isInitial = false, isPolling = false) => {
+    if (isPolling && fetchingAvailability.current) return;
+    fetchingAvailability.current = true;
+    const request = ++availabilityRequest.current;
     if (isInitial) setLoading(true);
 
     const res = await apiRequest<{ show: ShowDetail; seats: SeatInfo[] }>(`/shows/${showId}/seats`);
+    if (request !== availabilityRequest.current) return;
+    fetchingAvailability.current = false;
 
     if (res.success && res.data) {
       setSeatLoadError(null);
       setMissingShow(false);
-      setShow(res.data.show);
+      let nextShow = res.data.show;
+      // Older deployments expose screen metadata on the show detail endpoint.
+      if (!nextShow.screenName) {
+        if (screenMetadata.current?.showId !== showId) {
+          const details = await apiRequest<{ show: { screen: { name: string; timeZone: string } } }>(`/shows/${showId}`);
+          if (request !== availabilityRequest.current) return;
+          if (details.success && details.data?.show.screen) {
+            screenMetadata.current = { showId, ...details.data.show.screen };
+          }
+        }
+        if (screenMetadata.current?.showId === showId) {
+          nextShow = { ...nextShow, screenName: screenMetadata.current.name, timeZone: screenMetadata.current.timeZone };
+        }
+      }
+      setShow(nextShow);
       setSeats(res.data.seats);
 
       // If any currently selected seat was held or booked by another user, deselect it
       setSelectedSeatIds((prevSelected) => {
-        const unavailableIds = new Set(
+        const availableIds = new Set(
           res.data!.seats
-            .filter((s) => s.status !== 'AVAILABLE' && s.status !== 'HELD_BY_YOU')
+            .filter((s) => s.status === 'AVAILABLE' || s.status === 'HELD_BY_YOU')
             .map((s) => s.seatId)
         );
-        const filtered = prevSelected.filter((id) => !unavailableIds.has(id));
+        const filtered = prevSelected.filter((id) => availableIds.has(id));
         return filtered.length === prevSelected.length ? prevSelected : filtered;
       });
     } else {
@@ -101,6 +131,8 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
 
   const handleToggleSeat = (seatId: string) => {
     setErrorMessage(null);
+    const seat = seats.find(item => item.seatId === seatId);
+    if (!seat || seat.status === 'HELD' || seat.status === 'BOOKED') return;
     if (selectedSeatIds.includes(seatId)) {
       setSelectedSeatIds(selectedSeatIds.filter((id) => id !== seatId));
     } else {
@@ -114,6 +146,7 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
 
   const handleInitiateHold = async () => {
     setErrorMessage(null);
+    if (holding) return;
 
     if (!user) {
       setShowAuthModal(true);
@@ -129,7 +162,7 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
     const res = await apiRequest<{
       bookingId: string;
       totalAmount: string;
-      expiresInSeconds: number;
+      holdExpiresAt: string;
     }>(`/shows/${showId}/hold`, {
       method: 'POST',
       body: JSON.stringify({ seatIds: selectedSeatIds }),
@@ -141,7 +174,7 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
       setReleaseError(null);
       setActiveBookingId(res.data.bookingId);
       setTotalAmount(res.data.totalAmount);
-      setHoldSecondsLeft(res.data.expiresInSeconds);
+      setHoldExpiresAt(res.data.holdExpiresAt);
       setShowPaymentModal(true);
       fetchSeatData(false);
     } else {
@@ -153,21 +186,28 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
   const handleSimulatePaymentSuccess = async () => {
     if (!activeBookingId) return;
 
-    const res = await apiRequest<{ booking: BookingReceipt }>(`/bookings/${activeBookingId}/simulate-payment`, {
+    const res = await apiRequest<{ bookingId: string; status: 'CONFIRMED'; totalAmount: string; movieTitle: string; startTime: string; seats: string[]; confirmedAt: string }>(`/bookings/${activeBookingId}/simulate-payment`, {
       method: 'POST',
       headers: { 'Idempotency-Key': activeBookingId + '-SUCCESS' },
       body: JSON.stringify({ status: 'SUCCESS' }),
     });
 
-    if (res.success) {
+    if (res.success && res.data && res.data.status === 'CONFIRMED') {
       setShowPaymentModal(false);
+      setActiveBookingId(null);
+      void fetchSeatData(false);
       if (onBookingSuccess) {
-        onBookingSuccess(res.data?.booking);
+        onBookingSuccess({
+          id: res.data.bookingId, movieTitle: res.data.movieTitle, screenName: show?.screenName ?? '',
+          startTime: res.data.startTime, totalAmount: res.data.totalAmount, status: 'CONFIRMED',
+          holdExpiresAt, seats: res.data.seats, paymentStatus: 'SUCCESS', createdAt: res.data.confirmedAt,
+        });
       } else {
         navigate('/my-bookings');
       }
     } else {
-      alert(res.error?.message || 'Payment simulation failed');
+      setReleaseError(res.error?.message || 'Payment failed. Try again.');
+      void fetchSeatData(false);
     }
   };
 
@@ -181,8 +221,10 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
     });
 
     if (!res.success) {
-      alert(res.error?.message || 'Could not process payment simulation');
+      setReleaseError(res.error?.message || 'Could not process payment. Try again.');
     }
+    void fetchSeatData(false);
+    return res.success;
   };
 
   const handleCancelHold = async () => {
@@ -196,11 +238,11 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
     setShowPaymentModal(false);
     setActiveBookingId(null);
     setSelectedSeatIds([]);
-    fetchSeatData(false);
+    void fetchSeatData(false);
   };
 
   const handleHoldExpire = () => {
-    alert('Your 5-minute seat hold has expired. The seats have been released back to general availability.');
+    setErrorMessage('Your hold expired. Choose your seats again.');
     setShowPaymentModal(false);
     setActiveBookingId(null);
     setSelectedSeatIds([]);
@@ -273,12 +315,12 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
         }}
       >
         <div>
-          <p className="booking-heading-label">Choose seats</p>
+          <p className="booking-heading-label">{show.screenName} · {seats.length} seats</p>
           <h1 style={{ fontSize: '1.8rem', fontWeight: 600, marginTop: '4px' }}>{show.movieTitle}</h1>
           <div style={{ display: 'flex', gap: '20px', marginTop: '6px', color: '#bdb2a4', fontSize: '0.88rem' }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
               <Clock size={14} />{' '}
-              {new Date(show.startTime).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
+              {new Date(show.startTime).toLocaleString([], { timeZone: show.timeZone, weekday: 'short', year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
             </span>
             <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
               ₹{show.price} / seat
@@ -287,13 +329,13 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
         </div>
 
         {/* Selection checkout summary */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '20px', flexWrap: 'wrap' }}>
-          <div style={{ textAlign: 'right' }}>
+        <div className="booking-selection" style={{ display: 'flex', alignItems: 'center', gap: '20px', flexWrap: 'wrap' }}>
+          <div style={{ textAlign: 'right' }} aria-live="polite"><p className="summary-context">{show.movieTitle} · {show.screenName}</p>
             <div style={{ fontSize: '0.85rem', color: '#cbbfb1', fontWeight: 600 }}>
               Selected seats: <span style={{ color: '#f0c088', fontWeight: 600 }}>{selectedSeatLabels || 'None'}</span>
             </div>
             <div style={{ fontSize: '1.6rem', fontWeight: 700, color: '#38C98B' }}>
-              ₹{seatSubtotal(show.price, selectedSeatIds.length)}
+              ₹{activeBookingId ? totalAmount : seatSubtotal(show.price, selectedSeatIds.length)}
             </div>
           </div>
           <button
@@ -347,7 +389,15 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <span style={{ fontSize: '0.85rem', color: '#bdb2a4', fontWeight: 600 }}>Auditorium View:</span>
             <button
-              onClick={() => setViewMode('3D')}
+              onClick={() => {
+                const canvas = document.createElement('canvas');
+                const context = canvas.getContext('webgl2');
+                if (!context) {
+                  setErrorMessage('3D view is unavailable. Continue with the seat map.'); return;
+                }
+                context.getExtension('WEBGL_lose_context')?.loseContext();
+                setViewMode('3D');
+              }}
               className={`btn ${viewMode === '3D' ? 'btn-primary' : 'btn-outline'}`}
               style={{ padding: '6px 14px', fontSize: '0.85rem', borderRadius: '8px' }}
             >
@@ -358,36 +408,15 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
               className={`btn ${viewMode === '2D' ? 'btn-primary' : 'btn-outline'}`}
               style={{ padding: '6px 14px', fontSize: '0.85rem', borderRadius: '8px' }}
             >
-              <Grid size={14} /> Standard 2D Grid
+              <Grid size={14} /> Seat map
             </button>
           </div>
 
-          {/* Legend Indicators */}
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', fontSize: '0.8rem', color: '#cbbfb1' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <div style={{ width: '14px', height: '14px', borderRadius: '4px', background: '#881337', border: '1px solid rgba(255,255,255,0.1)' }} />
-              <span>Available</span>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <div style={{ width: '14px', height: '14px', borderRadius: '4px', background: '#f0c088', boxShadow: '0 0 8px rgba(255,90,110,0.5)' }} />
-              <span>Selected (Max 6)</span>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <div style={{ width: '14px', height: '14px', borderRadius: '4px', background: '#F4B740' }} />
-              <span>Held by Other</span>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <div style={{ width: '14px', height: '14px', borderRadius: '4px', background: '#38C98B' }} />
-              <span>Held by You</span>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <div style={{ width: '14px', height: '14px', borderRadius: '4px', background: '#1E2330', border: '1px solid rgba(255,255,255,0.08)' }} />
-              <span>Booked</span>
-            </div>
-          </div>
+
         </div>
 
         {viewMode === '3D' ? (
+          <ViewerFallback onFailure={() => { setViewMode('2D'); setErrorMessage('3D view is unavailable. Continue with the seat map.'); }}>
           <Suspense fallback={<p role="status" className="cinema-state">Loading 3D view…</p>}><CinemaAuditorium3D
             seats={seats}
             selectedSeatIds={selectedSeatIds}
@@ -398,7 +427,8 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
             seatPrice={show.price}
             externalPreviewSeatId={previewSeatId}
             onResetExternalPreview={() => setPreviewSeatId(null)}
-          /></Suspense>
+            onFallback={() => { setViewMode('2D'); setErrorMessage('3D view is unavailable. Continue with the seat map.'); }}
+          /></Suspense></ViewerFallback>
         ) : (
           <SeatMap
             seats={seats}
@@ -418,7 +448,7 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
         <PaymentModal
           bookingId={activeBookingId}
           totalAmount={totalAmount}
-          expiresInSeconds={holdSecondsLeft}
+          expiresAt={holdExpiresAt}
           movieTitle={show.movieTitle}
           selectedSeatCount={selectedSeatIds.length}
           onSuccess={handleSimulatePaymentSuccess}

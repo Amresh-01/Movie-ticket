@@ -1,3 +1,4 @@
+import { useDialog } from './useDialog';
 import React, { useState } from 'react';
 import { CountdownTimer } from './CountdownTimer';
 import { CheckCircle2, XCircle, AlertCircle, Lock } from 'lucide-react';
@@ -5,11 +6,11 @@ import { CheckCircle2, XCircle, AlertCircle, Lock } from 'lucide-react';
 interface PaymentModalProps {
   bookingId: string;
   totalAmount: string;
-  expiresInSeconds: number;
+  expiresAt: string;
   movieTitle: string;
   selectedSeatCount: number;
   onSuccess: () => void;
-  onFail: () => void;
+  onFail: () => void | boolean | Promise<void | boolean>;
   releaseError?: string | null;
   onCancel: () => void;
   onExpire: () => void;
@@ -18,7 +19,7 @@ interface PaymentModalProps {
 export const PaymentModal: React.FC<PaymentModalProps> = ({
   bookingId: _bookingId,
   totalAmount,
-  expiresInSeconds,
+  expiresAt,
   movieTitle,
   selectedSeatCount,
   onSuccess,
@@ -28,6 +29,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   onExpire,
 }) => {
   const [processing, setProcessing] = useState<boolean>(false);
+  const dialogRef = useDialog(onCancel, processing);
   const [failureMessage, setFailureMessage] = useState<string | null>(null);
 
   const handlePaySuccess = async () => {
@@ -39,8 +41,8 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
 
   const handlePayFail = async () => {
     setProcessing(true);
-    await onFail();
-    setFailureMessage('Payment simulation failed as requested. Your seat hold is still active for a retry.');
+    const accepted = await onFail();
+    if (accepted) setFailureMessage('Payment simulation failed as requested. Your seat hold is still active for a retry.');
     setProcessing(false);
   };
 
@@ -60,7 +62,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
       }}
     >
       <div
-        role="dialog" aria-modal="true" aria-label="Review booking" className="glass-panel animate-fade-in payment-dialog"
+        ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Review booking" className="glass-panel animate-fade-in payment-dialog"
         style={{
           width: '100%',
           maxWidth: '520px',
@@ -87,7 +89,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
             <h2 style={{ fontSize: '1.4rem', fontWeight: 600 }}>Review booking</h2>
           </div>
           <div>
-            <CountdownTimer initialSeconds={expiresInSeconds} onExpire={onExpire} />
+            <CountdownTimer expiresAt={expiresAt} onExpire={onExpire} />
           </div>
         </div>
 

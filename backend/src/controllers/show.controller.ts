@@ -39,6 +39,7 @@ export const getShowSeats = asyncHandler<AuthenticatedRequest>(async (req: Authe
     where: { id },
     include: {
       movie: true,
+      screen: true,
       showSeats: {
         include: {
           seat: true,
@@ -95,6 +96,8 @@ export const getShowSeats = asyncHandler<AuthenticatedRequest>(async (req: Authe
           id: show.id,
           movieId: show.movieId,
           movieTitle: show.movie.title,
+          screenName: show.screen.name,
+          timeZone: show.screen.timeZone,
           posterUrl: show.movie.posterUrl,
           startTime: show.startTime,
           endTime: show.endTime,
