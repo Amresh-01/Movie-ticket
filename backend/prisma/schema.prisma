@@ -36,8 +36,22 @@ model User {
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
   bookings     Booking[]
+  authVersion  Int @default(0)
+  passwordReset PasswordReset?
 
   @@index([email])
+}
+
+model PasswordReset {
+  userId String @id
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeDigest String
+  generation String
+  expiresAt DateTime @db.Timestamptz(3)
+  failedAttempts Int @default(0)
+  lastSentAt DateTime @db.Timestamptz(3)
+  sendWindowStart DateTime @db.Timestamptz(3)
+  sentCount Int
 }
 
 model Movie {

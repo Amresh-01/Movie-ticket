@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import type { User } from '../types';
 import './AuthPage.css';
 import { Reveal } from '../components/Motion';
+import { PasswordResetForm } from '../components/PasswordResetForm';
 
 export function AuthPage() {
   const navigate = useNavigate();
@@ -21,6 +22,7 @@ export function AuthPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [resetting, setResetting] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -53,8 +55,8 @@ export function AuthPage() {
       <section className="auth-panel" aria-labelledby="auth-title">
         <Link className="auth-brand" to="/"><Film size={23} aria-hidden="true" /> CineSpot</Link>
         <Reveal className="auth-content">
-          <h1 id="auth-title">{title}</h1>
-          {user ? (
+          <h1 id="auth-title">{resetting ? 'Account recovery' : title}</h1>
+          {resetting ? <PasswordResetForm onBack={() => setResetting(false)} /> : user ? (
             <>
               <p className="auth-intro">{user.email}</p>
               <Link className="auth-submit" to={user.role === 'ADMIN' ? '/admin' : destination}>
@@ -95,6 +97,7 @@ export function AuthPage() {
                   <ArrowRight size={18} aria-hidden="true" />
                 </button>
               </form>
+              {!isRegister && <button className="auth-back" type="button" disabled={loading} onClick={() => { setResetting(true); setError(null); setPassword(''); }}>Forgot password?</button>}
               <p className="auth-switch">
                 {isRegister ? 'Already have an account?' : 'New to CineSpot?'}{' '}
                 <button type="button" disabled={loading} onClick={() => {

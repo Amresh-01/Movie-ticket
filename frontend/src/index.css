@@ -553,6 +553,7 @@ body:has(.booking-selection) main { padding-bottom: 140px !important; }
   .auditorium-toolbar label { width: 100%; }
 }
 .cinema-screen-arc { filter: none; border-color: #cbbfb1; }
+.modal-content { max-height: calc(100dvh - 32px); overflow-y: auto; }
 
 /* One quiet interaction vocabulary; errors and submissions never wait for it. */
 button, a, input, select { transition-property: background-color, border-color, color, box-shadow; transition-duration: 140ms; transition-timing-function: ease-out; }
