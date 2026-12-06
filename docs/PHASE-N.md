@@ -47,9 +47,9 @@ Motion adds code; this phase does not claim a bundle reduction. The auditorium s
 
 Windows host, Intel Core i5-13500H, installed headless Chrome 158, SwiftShader software WebGL, desktop 1440x1000 and emulated mobile 390x844. DPR is capped at 1.5; render mode is demand; no shadow/postprocessing passes. Screenshots use labelled fixture movie Afterlight, Screen Two, 80 seats at INR 150 each, not live inventory.
 
-The prior local run recorded 60 orbit animation-frame intervals: p50 76.40 ms, p95 97.20 ms. New run results are in `verification.txt`. Software rendering and host load vary substantially; these short samples do not establish a speed improvement or hardware FPS. Viewer-ready timing includes a fixed 700 ms settle and an unthrottled local static server, not a real mobile network.
+The prior local run recorded 60 orbit animation-frame intervals: p50 76.40 ms, p95 97.20 ms. This branch's completed local run recorded p50 180.50 ms and p95 312.50 ms: a slower sample. Viewer-ready time was 2,107 ms including a fixed 700 ms settle and an unthrottled local static server, not a real mobile network. Software rendering and host load vary substantially; these short samples do not establish a speed improvement or hardware FPS. The run details are in `verification.txt`.
 
-The browser test records JS heap after three viewer mount/unmount cycles without forcing GC. This excludes GPU allocations and cannot prove absence of leaks. Geometry, texture and listener disposal are retained in the implementation. Real-device GPU memory, thermal behavior and long-session stability require separate testing.
+The browser test recorded JS heap after three viewer mount/unmount cycles: 15,350,797; 13,849,700; 18,144,888 bytes, without forcing GC. This excludes GPU allocations and cannot prove absence of leaks. No comparable baseline heap sample was recorded. Geometry, texture and listener disposal are retained in the implementation. Real-device GPU memory, thermal behavior and long-session stability require separate testing.
 
 ## Reproduce
 
