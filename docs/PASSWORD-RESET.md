@@ -49,4 +49,6 @@ Rollback: leave the additive schema in place. Reverting to code without version 
 
 Browser fixtures exercise mobile OTP entry/autocomplete, resend cooldown, mismatch prevention, invalid-code retry, success and return to sign in. They do not send emails. Screenshot: `mobile-password-reset.png` in the CI auditorium artifact.
 
+The initial [PR #7 CI run](https://github.com/Amresh-01/Movie-ticket/actions/runs/47640741874) passed 46 backend tests, 11 frontend tests, browser fixtures, migration upgrade and flash-sale checks. The checkout dialog also blocks Escape while a reset is pending and scrolls within a short viewport; the extended browser test verifies retained seat selection after dismissal.
+
 Live configuration check: Google's OAuth endpoint returned `400 invalid_grant` for the supplied local configuration, including the retry after the reported update. No test email was sent. Real inbox delivery remains blocked until a working refresh grant is supplied. No production reset, account password change, migration or deployment was performed.

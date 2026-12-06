@@ -260,10 +260,11 @@ async function main() {
     assert.equal(await page.getByLabel('Email address').inputValue(),'fixture@example.test');
     await page.screenshot({path:path.join(output,'mobile-auth-short-viewport.png'),fullPage:true});
     report.push('390x460 compressed viewport: sign-in busy state, immediate error, preserved values; native keyboard not emulated');
-    let resetRequests = 0, acceptReset = false;
+    let resetRequests = 0, acceptReset = false, resetDelay = 0;
     await page.route('**/api/auth/forgot-password', route=>route.fulfill({status:202,contentType:'application/json',body:JSON.stringify({success:true,data:{retryAfterSeconds:60}})}));
-    await page.route('**/api/auth/reset-password', route=>{
+    await page.route('**/api/auth/reset-password', async route=>{
       resetRequests++;
+      if (resetDelay) await new Promise(resolve=>setTimeout(resolve,resetDelay));
       return route.fulfill({status:acceptReset?200:400,contentType:'application/json',body:JSON.stringify(acceptReset?{success:true,data:{}}:{success:false,error:{code:'RESET_CODE_INVALID',message:'Code is invalid or expired. Request a new code.'}})});
     });
     await page.getByRole('button',{name:'Forgot password?',exact:true}).tap();
@@ -289,6 +290,26 @@ async function main() {
     await page.getByRole('button',{name:'Back to sign in',exact:true}).tap();
     await page.getByRole('button',{name:'Forgot password?',exact:true}).waitFor();
     report.push('Forgot password: OTP entry, resend cooldown, mismatch prevention, rejected code retry, success and return to sign in');
+    await page.goto('http://127.0.0.1:4179/shows/fixture/seats');
+    await page.getByRole('button',{name:'Seat A1, Available',exact:true}).tap();
+    await page.getByRole('button',{name:'Continue',exact:true}).tap();
+    await page.getByRole('dialog',{name:'Sign in to book'}).waitFor();
+    await page.getByRole('button',{name:'Forgot password?',exact:true}).tap();
+    await page.getByLabel('Email address').fill('fixture@example.test');
+    await page.getByRole('button',{name:'Send reset code',exact:true}).tap();
+    await page.getByLabel('Email code').fill('001234');
+    await page.getByLabel('New password',{exact:true}).fill('fixture-new-password');
+    await page.getByLabel('Confirm new password').fill('fixture-new-password');
+    resetDelay = 800;
+    await page.getByRole('button',{name:'Reset password',exact:true}).tap();
+    await page.getByRole('button',{name:'Please wait…',exact:true}).waitFor();
+    await page.keyboard.press('Escape');
+    assert.equal(await page.getByRole('dialog',{name:'Sign in to book'}).count(),1);
+    await page.getByRole('heading',{name:'Password changed',exact:true}).waitFor();
+    await page.keyboard.press('Escape');
+    await page.getByRole('dialog',{name:'Sign in to book'}).waitFor({state:'hidden'});
+    assert.ok((await page.locator('.booking-selection').innerText()).includes('A1'));
+    report.push('Checkout recovery works in a short viewport; Escape is blocked during reset and booking context survives dismissal');
    }
    assert.deepEqual(errors,[]);
    await context.close();

@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { apiRequest } from '../api/client';
 
-export function PasswordResetForm({ onBack }: { onBack: () => void }) {
+export function PasswordResetForm({ onBack, onBusyChange }: { onBack: () => void; onBusyChange?: (busy: boolean) => void }) {
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
@@ -13,6 +13,7 @@ export function PasswordResetForm({ onBack }: { onBack: () => void }) {
   const [message, setMessage] = useState('');
   const [deadline, setDeadline] = useState(0);
   const [now, setNow] = useState(Date.now);
+  useEffect(() => { onBusyChange?.(busy); return () => onBusyChange?.(false); }, [busy, onBusyChange]);
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, []);
   const remaining = Math.max(0, Math.ceil((deadline - now) / 1000));
 
@@ -23,7 +24,9 @@ export function PasswordResetForm({ onBack }: { onBack: () => void }) {
       const result = await apiRequest<{ retryAfterSeconds: number }>('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email }) });
       if (!result.success) { setError(result.error?.message ?? 'Could not request a code. Try again.'); return; }
       setSent(true); setCode('');
-      setDeadline(Date.now() + (result.data?.retryAfterSeconds ?? 60) * 1000);
+      const receivedAt = Date.now();
+      setNow(receivedAt);
+      setDeadline(receivedAt + (result.data?.retryAfterSeconds ?? 60) * 1000);
       setMessage('If an account exists and sending is permitted, a code will arrive. Check spam too. Codes expire after 10 minutes.');
     } finally { setBusy(false); }
   }

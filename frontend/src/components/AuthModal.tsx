@@ -52,7 +52,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess, onCancel }) => 
   return (
     <motion.div {...dialogMotion} className="modal-overlay">
       <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Sign in to book" className="glass-panel modal-content" style={{ padding: '32px' }}>
-        {resetting ? <PasswordResetForm onBack={() => setResetting(false)} /> : <>
+        {resetting ? <PasswordResetForm onBusyChange={setLoading} onBack={() => setResetting(false)} /> : <>
         <h3 style={{ fontSize: '1.4rem', fontWeight: 600, marginBottom: '6px' }}>
           {isRegister ? 'Create an Account' : 'Sign in'}
         </h3>
