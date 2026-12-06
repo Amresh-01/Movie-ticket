@@ -1,28 +1,22 @@
-# 🎬 Yozigo — 3D Interactive Cinema Ticket Booking System
+# 🎬 CineSpot: seat booking that can't double-book
 
-> **Full-Stack Engineering Intern Project Submission**  
-> **Candidate:** Amresh Kumar  
-> **Repository:** [https://github.com/Amresh-01/Movie-ticket](https://github.com/Amresh-01/Movie-ticket)  
-> **Backend Live Deployment:** [https://movie-ticket-backend-6vu0.onrender.com](https://movie-ticket-backend-6vu0.onrender.com)  
-> **Documentation:** [System Design & Architecture (SYSTEM_DESIGN.md)](./SYSTEM_DESIGN.md)
+> **Live API:** [movie-ticket-backend-6vu0.onrender.com](https://movie-ticket-backend-6vu0.onrender.com) · **Design doc:** [SYSTEM_DESIGN.md](./SYSTEM_DESIGN.md)
 
----
+**The problem.** When hundreds of people try to grab the same seats at once, a naive booking system sells one seat twice.
 
-##  Quick Reference
+**How CineSpot handles it.** A seat hold locks the seat rows in PostgreSQL (`SELECT … FOR UPDATE`) inside one transaction. Seat IDs are sorted before locking, so two overlapping holds can't deadlock. Holds expire after 5 minutes, and a failed payment keeps the hold so the customer can retry.
 
-| Deliverable | Details & Links | Status |
-|---|---|---|
-| **GitHub Repo** | [https://github.com/Amresh-01/Movie-ticket](https://github.com/Amresh-01/Movie-ticket) (Commit history preserved incrementally) | ✅ Complete |
-| **Live Link** | Backend API deployed on Render: `https://movie-ticket-backend-6vu0.onrender.com` | ✅ Active |
-| **Finished Flows** | **All 10 Flows Completed (Flows 1 through 10)**. Nothing is missing or broken. | ✅ 10/10 Finished |
-| **Double-Booking Proof** | Automated concurrency test in `backend/tests/booking.test.ts` (18 passing tests) | ✅ 100% Passing |
-| **Screen Recording** | Video demonstrating dual browser concurrent booking, 5-min holds, payment simulation, cancellation, and admin show inspector (Loom / Drive link below) | 📹 Ready |
+**Proof.**
+- **Flash-sale load test** ([#5](https://github.com/Amresh-01/Movie-ticket/pull/5)): k6 runs 500 logged-in customers against 80 seats on a disposable PostgreSQL. CI requires exactly 80 successful holds and payments, 420 conflicts and no dropped iterations, then independently checks seat ownership and payment state. Latency percentiles are published in the CI job summary.
+- **Booking invariants tested against real PostgreSQL** ([#2](https://github.com/Amresh-01/Movie-ticket/pull/2)), in `backend/tests/booking.test.ts`.
+
+**Stack:** TypeScript · Node/Express · PostgreSQL (Neon) · Prisma · Zod · React · Three.js
 
 ---
 
 ## 🌟 Overview & Key Highlights
 
-**Yozigo** is an enterprise-ready movie ticket booking platform built with an emphasis on **real-time concurrency control, atomic seat reservation guarantees, and a realistic 3D cinema auditorium simulator**.
+**CineSpot** is an enterprise-ready movie ticket booking platform built with an emphasis on **real-time concurrency control, atomic seat reservation guarantees, and a realistic 3D cinema auditorium simulator**.
 
 The application models a standard single-screen auditorium with **80 physical seats (Rows A–H, Seats 1–10)**, allowing customers to explore movie showtimes, view the auditorium in full 3D, and click any seat to preview the exact seated vantage and sightline looking directly at the live playing movie projection.
 
