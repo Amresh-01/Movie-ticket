@@ -5,6 +5,7 @@ import { apiRequest } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import type { User } from '../types';
 import './AuthPage.css';
+import { Reveal } from '../components/Motion';
 
 export function AuthPage() {
   const navigate = useNavigate();
@@ -51,7 +52,7 @@ export function AuthPage() {
       <div className="auth-art" aria-hidden="true" />
       <section className="auth-panel" aria-labelledby="auth-title">
         <Link className="auth-brand" to="/"><Film size={23} aria-hidden="true" /> CineSpot</Link>
-        <div className="auth-content">
+        <Reveal className="auth-content">
           <h1 id="auth-title">{title}</h1>
           {user ? (
             <>
@@ -105,7 +106,7 @@ export function AuthPage() {
               </p>
             </>
           )}
-        </div>
+        </Reveal>
         <Link className="auth-back" to="/"><ArrowLeft size={16} aria-hidden="true" /> Browse movies</Link>
       </section>
     </div>

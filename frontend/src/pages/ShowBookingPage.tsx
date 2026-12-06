@@ -1,4 +1,6 @@
 import { seatSubtotal } from '../utils/money';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { timing } from '../components/Motion';
 import React, { lazy, Suspense, useState, useEffect, useRef } from 'react';
 import { apiRequest } from '../api/client';
 import type { SeatInfo, ShowDetail, BookingReceipt, Movie } from '../types';
@@ -44,6 +46,7 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
   const navigate = useNavigate();
   const showId = propShowId || paramShowId || '';
   const { user } = useAuth();
+  const reduced = useReducedMotion();
   const [show, setShow] = useState<ShowDetail | null>(null);
   const [seats, setSeats] = useState<SeatInfo[]>([]);
   const [selectedSeatIds, setSelectedSeatIds] = useState<string[]>([]);
@@ -74,10 +77,12 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
     // Live seat updates: Auto-refresh seat availability every 3 seconds
     // to catch real-time holds and bookings without manual page reload
     const interval = setInterval(() => {
-      fetchSeatData(false, true);
+      if (!document.hidden) fetchSeatData(false, true);
     }, 3000);
+    const visible = () => { if (!document.hidden) fetchSeatData(false, true); };
+    document.addEventListener('visibilitychange', visible);
 
-    return () => { clearInterval(interval); availabilityRequest.current++; fetchingAvailability.current = false; };
+    return () => { clearInterval(interval); document.removeEventListener('visibilitychange', visible); availabilityRequest.current++; fetchingAvailability.current = false; };
   }, [showId]);
 
   const fetchSeatData = async (isInitial = false, isPolling = false) => {
@@ -332,7 +337,7 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
         <div className="booking-selection" style={{ display: 'flex', alignItems: 'center', gap: '20px', flexWrap: 'wrap' }}>
           <div style={{ textAlign: 'right' }} aria-live="polite"><p className="summary-context">{show.movieTitle} · {show.screenName}</p>
             <div style={{ fontSize: '0.85rem', color: '#cbbfb1', fontWeight: 600 }}>
-              Selected seats: <span style={{ color: '#f0c088', fontWeight: 600 }}>{selectedSeatLabels || 'None'}</span>
+              Selected seats: <motion.span key={selectedSeatLabels} initial={reduced ? false : { opacity: .5 }} animate={{ opacity: 1 }} transition={timing} style={{ color: '#f0c088', fontWeight: 600 }}>{selectedSeatLabels || 'None'}</motion.span>
             </div>
             <div style={{ fontSize: '1.6rem', fontWeight: 700, color: '#38C98B' }}>
               ₹{activeBookingId ? totalAmount : seatSubtotal(show.price, selectedSeatIds.length)}
@@ -444,7 +449,7 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
       </div>
 
       {/* Review booking Modal */}
-      {showPaymentModal && activeBookingId && (
+      <AnimatePresence>{showPaymentModal && activeBookingId && (
         <PaymentModal
           bookingId={activeBookingId}
           totalAmount={totalAmount}
@@ -457,10 +462,10 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
           onCancel={handleCancelHold}
           onExpire={handleHoldExpire}
         />
-      )}
+      )}</AnimatePresence>
 
       {/* Auth Modal if user attempts checkout while unauthenticated */}
-      {showAuthModal && (
+      <AnimatePresence>{showAuthModal && (
         <AuthModal
           onSuccess={() => {
             setShowAuthModal(false);
@@ -468,7 +473,7 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
           }}
           onCancel={() => setShowAuthModal(false)}
         />
-      )}
+      )}</AnimatePresence>
     </div>
   );
 };

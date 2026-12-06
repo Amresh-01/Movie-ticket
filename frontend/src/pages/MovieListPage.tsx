@@ -3,6 +3,7 @@ import { ArrowRight, Film, Search } from 'lucide-react';
 import { apiRequest } from '../api/client';
 import type { Movie } from '../types';
 import './MovieListPage.css';
+import { Reveal } from '../components/Motion';
 
 interface MovieListPageProps {
   onSelectMovie: (movie: Movie) => void;
@@ -56,7 +57,7 @@ export function MovieListPage({ onSelectMovie, onSelectShow }: MovieListPageProp
     : undefined;
 
   return (
-    <div className="catalog">
+    <Reveal className="catalog">
       {featured && (
         <section className="catalog-feature" aria-labelledby="featured-title">
           <div className="catalog-feature-copy">
@@ -124,6 +125,6 @@ export function MovieListPage({ onSelectMovie, onSelectShow }: MovieListPageProp
           </div>
         )}
       </section>
-    </div>
+    </Reveal>
   );
 }

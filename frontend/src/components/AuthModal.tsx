@@ -1,4 +1,6 @@
 import { useDialog } from './useDialog';
+import { motion } from 'motion/react';
+import { dialogMotion } from './Motion';
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../api/client';
@@ -46,7 +48,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess, onCancel }) => 
   };
 
   return (
-    <div className="modal-overlay">
+    <motion.div {...dialogMotion} className="modal-overlay">
       <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Sign in to book" className="glass-panel modal-content" style={{ padding: '32px' }}>
         <h3 style={{ fontSize: '1.4rem', fontWeight: 600, marginBottom: '6px' }}>
           {isRegister ? 'Create an Account' : 'Sign in'}
@@ -187,6 +189,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess, onCancel }) => 
           Cancel
         </button>
       </div>
-    </div>
+    </motion.div>
   );
 };
