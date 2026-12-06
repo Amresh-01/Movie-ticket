@@ -19,7 +19,7 @@ async function main() {
  const browser = await chromium.launch({executablePath:process.env.CHROME_PATH || undefined, headless:true,
    args:['--no-proxy-server','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  try {
-  for(const mobile of [false,true]) {
+  for(const mobile of process.env.AUTH_ONLY ? [true] : [false,true]) {
    const context = await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1440,height:1000},hasTouch:mobile,isMobile:mobile,reducedMotion:mobile?'reduce':'no-preference'});
    const page = await context.newPage();
    const errors=[]; page.on('pageerror',e=>errors.push(e.message));
@@ -60,6 +60,7 @@ async function main() {
     } else data={bookings:[]};
     await route.fulfill({status,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:JSON.stringify(status>=400?{success:false,error:{code:status===409?'SEAT_CURRENTLY_HELD':'INTERNAL_ERROR',message:status===409?'That seat was just taken. Choose another.':'Could not release. Try again.'}}:{success:true,data})});
    });
+   if (!process.env.AUTH_ONLY) {
    await page.goto('http://127.0.0.1:4179/shows/fixture/seats');
    const a1=page.getByRole('button',{name:'Seat A1, Available',exact:true});
    await a1.waitFor();
@@ -243,8 +244,8 @@ async function main() {
     assert.equal(await page.getByRole('button',{name:'Seat A2, Available',exact:true}).isEnabled(),true);
     report.push('Delayed failed viewer chunk recovers to an operable 2D seat map');
    }
+   }
    if (mobile) {
-    await page.evaluate(()=>localStorage.clear());
     await page.route('**/api/auth/me',route=>route.fulfill({status:401,contentType:'application/json',body:JSON.stringify({success:false,error:{code:'UNAUTHORIZED',message:'Sign in required'}})}));
     await page.goto('http://127.0.0.1:4179/auth');
     await page.setViewportSize({width:390,height:460});
