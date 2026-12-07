@@ -2,7 +2,7 @@ name: CineSpot CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, codex/password-reset]
 jobs:
   verify:
     runs-on: ubuntu-latest

@@ -34,6 +34,7 @@ export const register = asyncHandler(async (req: Request, res: Response) => {
       name: true,
       role: true,
       createdAt: true,
+      authVersion: true,
     },
   });
 
@@ -41,6 +42,7 @@ export const register = asyncHandler(async (req: Request, res: Response) => {
     userId: user.id,
     email: user.email,
     role: user.role,
+    authVersion: user.authVersion,
   });
 
   res.status(201).json(
@@ -68,6 +70,7 @@ export const login = asyncHandler(async (req: Request, res: Response) => {
     userId: user.id,
     email: user.email,
     role: user.role,
+    authVersion: user.authVersion,
   });
 
   res.json(

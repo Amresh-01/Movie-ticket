@@ -1,4 +1,9 @@
 import { z } from 'zod';
+export const resetRequestSchema = z.object({ email: z.string().trim().email().transform(value => value.toLowerCase()) });
+export const resetPasswordSchema = resetRequestSchema.extend({
+  code: z.string().regex(/^\d{6}$/, 'Enter the six-digit code'),
+  password: z.string().min(8, 'Use at least 8 characters').refine(value => Buffer.byteLength(value, 'utf8') <= 72, 'Use at most 72 UTF-8 bytes'),
+});
 
 export const registerSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters'),
