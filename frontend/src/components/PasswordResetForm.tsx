@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useState, type FormEvent } from 'react';
 import { apiRequest } from '../api/client';
 
 export function PasswordResetForm({ onBack, onBusyChange }: { onBack: () => void; onBusyChange?: (busy: boolean) => void }) {
@@ -13,7 +13,7 @@ export function PasswordResetForm({ onBack, onBusyChange }: { onBack: () => void
   const [message, setMessage] = useState('');
   const [deadline, setDeadline] = useState(0);
   const [now, setNow] = useState(Date.now);
-  useEffect(() => { onBusyChange?.(busy); return () => onBusyChange?.(false); }, [busy, onBusyChange]);
+  useLayoutEffect(() => { onBusyChange?.(busy); return () => onBusyChange?.(false); }, [busy, onBusyChange]);
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, []);
   const remaining = Math.max(0, Math.ceil((deadline - now) / 1000));
 
