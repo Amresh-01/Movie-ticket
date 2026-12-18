@@ -6,6 +6,7 @@ export interface TokenPayload {
   userId: string;
   email: string;
   role: Role;
+  authVersion?: number;
 }
 
 export const signToken = (payload: TokenPayload): string => {

@@ -89,7 +89,7 @@ export const createApp = () => {
       });
       return;
     }
-    if (err instanceof ApiError && err.statusCode < 500) {
+    if (err instanceof ApiError && (err.statusCode < 500 || err.code === 'RESET_UNAVAILABLE')) {
       res.status(err.statusCode).json({
         success: false,
         error: { code: err.code, message: err.message, details: err.errors },

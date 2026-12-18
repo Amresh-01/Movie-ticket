@@ -22,6 +22,13 @@ if (!Number.isSafeInteger(trustProxyHops) || trustProxyHops < 0) {
 }
 
 export const config = {
+  passwordResetEnabled: process.env.PASSWORD_RESET_ENABLED === 'true',
+  resetOtpSecret: process.env.RESET_OTP_SECRET || '',
+  googleClientId: process.env.GOOGLE_CLIENT_ID || '',
+  googleClientSecret: process.env.GOOGLE_CLIENT_SECRET || '',
+  googleRefreshToken: process.env.GOOGLE_REFRESH_TOKEN || '',
+  emailFromAddress: process.env.EMAIL_FROM_ADDRESS || '',
+  emailFromName: process.env.EMAIL_FROM_NAME || 'CineSpot',
   port: parseInt(process.env.PORT || '5000', 10),
   jwtSecret: required('JWT_SECRET'),
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '24h',
@@ -34,3 +41,8 @@ export const config = {
   cloudinaryApiKey: process.env.CLOUDINARY_API_KEY || '',
   cloudinaryApiSecret: process.env.CLOUDINARY_API_SECRET || '',
 };
+
+if (config.passwordResetEnabled && (!config.googleClientId || !config.googleClientSecret || !config.googleRefreshToken ||
+  !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(config.emailFromAddress) || config.resetOtpSecret.length < 32)) {
+  throw new Error('Password reset requires Gmail OAuth credentials, EMAIL_FROM_ADDRESS and RESET_OTP_SECRET (at least 32 characters)');
+}

@@ -1,16 +1,17 @@
 import { Request, Response, NextFunction } from 'express';
 import { Role } from '@prisma/client';
 import { verifyToken, TokenPayload } from '../utils/jwt';
+import db from '../utils/db';
 
 export interface AuthenticatedRequest extends Request {
   user?: TokenPayload;
 }
 
-export const authenticate = (
+export const authenticate = async (
   req: AuthenticatedRequest,
   res: Response,
   next: NextFunction
-): void => {
+): Promise<void> => {
   const authHeader = req.headers.authorization;
 
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -26,11 +27,8 @@ export const authenticate = (
 
   const token = authHeader.split(' ')[1];
 
-  try {
-    const payload = verifyToken(token);
-    req.user = payload;
-    next();
-  } catch (error) {
+  let payload: TokenPayload;
+  try { payload = verifyToken(token); } catch {
     res.status(401).json({
       success: false,
       error: {
@@ -38,7 +36,21 @@ export const authenticate = (
         code: 'TOKEN_INVALID',
       },
     });
+    return;
   }
+  try {
+    if (!payload || typeof payload.userId !== 'string') {
+      res.status(401).json({ success: false, error: { code: 'TOKEN_INVALID', message: 'Invalid authentication token' } });
+      return;
+    }
+    const user = await db.user.findUnique({ where: { id: payload.userId }, select: { id: true, email: true, role: true, authVersion: true } });
+    if (!user || user.authVersion !== (payload.authVersion ?? 0)) {
+      res.status(401).json({ success: false, error: { code: 'TOKEN_INVALID', message: 'Session expired. Sign in again.' } });
+      return;
+    }
+    req.user = { ...payload, email: user.email, role: user.role, authVersion: user.authVersion };
+    next();
+  } catch (error) { next(error); }
 };
 
 export const requireRole = (role: Role) => {

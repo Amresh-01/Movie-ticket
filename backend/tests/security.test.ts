@@ -11,6 +11,12 @@ afterEach(() => {
 });
 
 describe('API security defaults', () => {
+  it('rejects incomplete enabled password reset configuration at boot', async () => {
+    vi.stubEnv('PASSWORD_RESET_ENABLED', 'true');
+    vi.stubEnv('GOOGLE_REFRESH_TOKEN', '');
+    vi.resetModules();
+    await expect(import('../src/config/env')).rejects.toThrow('Password reset requires Gmail OAuth credentials');
+  });
   it.each(['JWT_SECRET', 'DATABASE_URL', 'CORS_ALLOWED_ORIGINS'])(
     'fails to load configuration when %s is missing',
     async (name) => {
@@ -44,15 +50,19 @@ describe('API security defaults', () => {
 
   it('rate limits hold requests by authenticated account', async () => {
     const app = createApp();
+    const database = await prisma.$queryRaw<Array<{ name: string }>>`SELECT current_database() AS name`;
+    expect(database[0].name).toBe('cinespot_test');
+    const first = await prisma.user.create({ data: { email: `rate-first-${Date.now()}@example.test`, name: 'Rate fixture', passwordHash: 'unused' } });
+    const second = await prisma.user.create({ data: { email: `rate-second-${Date.now()}@example.test`, name: 'Rate fixture', passwordHash: 'unused' } });
     const token = (userId: string) => signToken({ userId, email: 'test@example.com', role: Role.CUSTOMER });
     const hold = (userId: string) => request(app).post('/api/shows/test/hold')
       .set('Authorization', `Bearer ${token(userId)}`).send({ seatIds: [] });
 
     for (let index = 0; index < 12; index++) {
-      await hold('first-account').expect(400);
+      await hold(first.id).expect(400);
     }
-    await hold('first-account').expect(429);
-    await hold('second-account').expect(400);
+    await hold(first.id).expect(429);
+    await hold(second.id).expect(400);
   });
 
   it('logs unexpected errors and returns a generic response', async () => {

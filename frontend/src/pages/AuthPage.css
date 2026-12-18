@@ -71,6 +71,7 @@
 .auth-submit:disabled, .auth-switch button:disabled { opacity: .7; cursor: wait; }
 .auth-error { padding: 10px 12px; border-left: 2px solid #ff9e96; background: #34211e; color: #ffd0c9; font-size: .9rem; }
 .auth-back:hover, .auth-reveal:hover { color: #f0c088; }
+button.auth-back { border: 0; background: none; font: inherit; font-size: .86rem; cursor: pointer; padding: 12px 0; text-align: left; }
 @media (max-width: 700px) {
   .auth-shell { grid-template-columns: 1fr; width: min(480px, calc(100% - 32px)); min-height: 0; margin-top: 16px; }
   .auth-art { min-height: clamp(105px, 25vw, 170px); background-position: center 42%; }
