@@ -3,6 +3,8 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { apiRequest } from '../api/client';
 import type { Movie } from '../types';
+import { motion, useReducedMotion } from 'motion/react';
+import { timing } from '../components/Motion';
 
 interface MovieDetailsPageProps {
   movie?: Movie | null;
@@ -18,6 +20,7 @@ export function MovieDetailsPage({ movie: initial, onBack, onSelectShow }: Movie
   const [loading, setLoading] = useState(!initial);
   const [date, setDate] = useState('');
   const [retry, setRetry] = useState(0);
+  const reduced = useReducedMotion();
 
   useEffect(() => {
     if (initial) { setMovie(initial); setLoading(false); return; }
@@ -68,7 +71,7 @@ export function MovieDetailsPage({ movie: initial, onBack, onSelectShow }: Movie
                 <div className="detail-dates" aria-label="Show dates">
                   {dates.map(day => <button key={day} aria-pressed={selected === day} onClick={() => setDate(day)}>{day}</button>)}
                 </div>
-                <div className="detail-shows">
+                <motion.div key={selected} className="detail-shows" initial={reduced ? false : { opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} transition={timing}>
                   {(groups.get(selected) ?? []).map(show => (
                     <button key={show.id} className="detail-show" onClick={() => onSelectShow ? onSelectShow(show.id) : navigate('/shows/' + show.id + '/seats')}>
                       <span className="detail-show-time">{new Date(show.startTime).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span>
@@ -77,7 +80,7 @@ export function MovieDetailsPage({ movie: initial, onBack, onSelectShow }: Movie
                       <span className="detail-show-action">Choose seats <ArrowRight size={17} /></span>
                     </button>
                   ))}
-                </div>
+                </motion.div>
               </>
             ) : <p className="cinema-state">No upcoming showtimes. Check back soon.</p>}
           </section>

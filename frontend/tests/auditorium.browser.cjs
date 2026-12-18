@@ -75,10 +75,12 @@ async function main() {
     report.push('Maximum six seats enforced in the seat map');
    }
    if(!mobile){
+    const loadStarted = Date.now();
     await page.getByRole('button',{name:'3D view',exact:true}).click();
     await page.locator('canvas').waitFor();
     await page.locator('canvas').evaluate(element => element.scrollIntoView({block:'center'}));
     await page.waitForTimeout(700);
+    report.push('Viewer ready including fixed 700 ms settle: '+(Date.now()-loadStarted)+' ms; '+await page.evaluate(()=>navigator.userAgent));
     const box = await page.locator('canvas').boundingBox();
     const camera = new THREE.PerspectiveCamera(50, box.width / box.height, .05, 150);
     camera.position.set(0, 9.5, 7.95);
@@ -90,22 +92,41 @@ async function main() {
     await page.waitForTimeout(100);
     assert.deepEqual(await page.evaluate(() => window.fixtureCameraView),selectionCamera);
     assert.notEqual(await page.getByRole('combobox',{name:'Choose a seat in 3D'}).inputValue(), 'seat-0');
-    assert.equal(await page.getByRole('button',{name:'Back to auditorium',exact:true}).count(),0);
+    assert.equal(await page.getByRole('button',{name:'Back to overview',exact:true}).count(),0);
     report.push('3D mouse ray selects a chair without moving into preview');
     await page.getByRole('combobox',{name:'Choose a seat in 3D'}).selectOption('seat-34');
     if (!(await page.getByRole('button',{name:'Deselect seat',exact:true}).count())) {
       await page.getByRole('button',{name:'Select seat',exact:true}).click();
     }
     await page.getByRole('button',{name:'Preview view',exact:true}).click();
-    await page.getByRole('button',{name:'Back to auditorium',exact:true}).waitFor();
+    await page.getByRole('button',{name:'Back to overview',exact:true}).waitFor();
     await page.getByRole('button',{name:'Skip transition',exact:true}).click();
     await page.waitForTimeout(1000);
     await page.screenshot({path:path.join(output,'desktop-preview.png'),fullPage:true});
-    await page.getByRole('button',{name:'Back to auditorium',exact:true}).click();
+    const previewCamera = await page.evaluate(()=>window.fixtureCameraView);
+    seats[34].status = 'HELD';
+    await page.waitForTimeout(3400);
+    assert.deepEqual(await page.evaluate(()=>window.fixtureCameraView),previewCamera);
+    assert.equal(await page.getByRole('combobox',{name:'Choose a seat in 3D'}).locator('option:checked').textContent(),'D5 · Held');
+    seats[34].status = 'AVAILABLE';
+    await page.waitForTimeout(3200);
+    report.push('Seat-state update during preview preserves the eye position and updates the external label');
+    await page.getByRole('button',{name:'Back to overview',exact:true}).click();
     await page.waitForTimeout(1000);
+    // A competing hold correctly removed D5 from the customer's selection.
+    await page.getByRole('button',{name:'Select seat',exact:true}).click();
     await page.screenshot({path:path.join(output,'desktop-auditorium.png'),fullPage:true});
+    // Interrupt an unfinished preview with overview, then repeat across polls.
+    for (let i=0;i<3;i++) {
+      await page.getByRole('button',{name:'Preview view',exact:true}).click();
+      await page.getByRole('button',{name:'Back to overview',exact:true}).click();
+      await page.getByRole('button',{name:'Skip transition',exact:true}).click();
+      await page.waitForTimeout(150);
+    }
+    report.push('Three interrupted preview/overview cycles completed');
     const canvasBox = await page.locator('canvas').boundingBox();
     await page.mouse.move(canvasBox.x + canvasBox.width / 2, canvasBox.y + canvasBox.height / 2);
+    const selectionBeforeDrag = await page.locator('.booking-selection').innerText();
     await page.mouse.down();
     const [timings] = await Promise.all([
       page.evaluate(()=>new Promise(resolve=>{
@@ -114,6 +135,7 @@ async function main() {
       page.mouse.move(canvasBox.x + canvasBox.width * .7, canvasBox.y + canvasBox.height * .65, {steps:60}),
     ]);
     await page.mouse.up();
+    assert.equal(await page.locator('.booking-selection').innerText(),selectionBeforeDrag,'orbit drag must not select a chair');
     await page.waitForTimeout(300);
     const beforePoll = await page.evaluate(() => window.fixtureCameraView);
     assert.equal(beforePoll?.length,16);
@@ -131,6 +153,15 @@ async function main() {
     report.push('Extreme zoom stays above chair tops and inside the overview room bounds');
     report.push('Browser frame intervals during software-WebGL orbit: p50 '+timings[30].toFixed(2)+' ms, p95 '+timings[57].toFixed(2)+' ms; these are not hardware GPU FPS');
     await page.getByRole('button',{name:'Seat map',exact:true}).click();
+    const heap = [];
+    for (let i=0;i<3;i++) {
+      await page.getByRole('button',{name:'3D view',exact:true}).click();
+      await page.locator('canvas').waitFor();
+      await page.getByRole('button',{name:'Seat map',exact:true}).click();
+      assert.equal(await page.locator('canvas').count(),0);
+      heap.push(await page.evaluate(()=>performance.memory?.usedJSHeapSize ?? null));
+    }
+    report.push('Three viewer mount/unmount cycles; JS heap bytes (GC not forced, excludes GPU): '+JSON.stringify(heap));
    }
    await page.getByRole('button',{name:'Continue',exact:true}).click();
    await page.getByRole('dialog',{name:'Review booking'}).waitFor();
@@ -178,10 +209,10 @@ async function main() {
     assert.notEqual(await page.getByRole('combobox',{name:'Choose a seat in 3D'}).inputValue(),'');
     await page.screenshot({path:path.join(output,'mobile-auditorium.png'),fullPage:true});
     await page.getByRole('button',{name:'Preview view',exact:true}).tap();
-    await page.getByRole('button',{name:'Back to auditorium',exact:true}).waitFor();
+    await page.getByRole('button',{name:'Back to overview',exact:true}).waitFor();
     await page.waitForTimeout(800);
     await page.screenshot({path:path.join(output,'mobile-preview.png'),fullPage:true});
-    await page.getByRole('button',{name:'Back to auditorium',exact:true}).tap();
+    await page.getByRole('button',{name:'Back to overview',exact:true}).tap();
     await page.evaluate(() => {
       document.querySelector('canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext();
     });
@@ -201,6 +232,34 @@ async function main() {
     await page.getByText('3D view is unavailable. Continue with the seat map.',{exact:true}).waitFor();
     assert.equal(await page.getByRole('button',{name:'Seat A1, Available',exact:true}).count(),1);
     report.push('Mobile without WebGL retains complete 2D mode');
+   }
+   if (!mobile) {
+    await page.route('**/assets/CinemaAuditorium3D-*.js',async route=>{
+      await new Promise(resolve=>setTimeout(resolve,800)); await route.abort('failed');
+    });
+    await page.goto('http://127.0.0.1:4179/shows/fixture/seats');
+    await page.getByRole('button',{name:'3D view',exact:true}).click();
+    await page.getByText('3D view is unavailable. Continue with the seat map.',{exact:true}).waitFor();
+    assert.equal(await page.getByRole('button',{name:'Seat A2, Available',exact:true}).isEnabled(),true);
+    report.push('Delayed failed viewer chunk recovers to an operable 2D seat map');
+   }
+   if (mobile) {
+    await page.evaluate(()=>localStorage.clear());
+    await page.route('**/api/auth/me',route=>route.fulfill({status:401,contentType:'application/json',body:JSON.stringify({success:false,error:{code:'UNAUTHORIZED',message:'Sign in required'}})}));
+    await page.goto('http://127.0.0.1:4179/auth');
+    await page.setViewportSize({width:390,height:460});
+    await page.getByLabel('Email address').fill('fixture@example.test');
+    await page.getByLabel('Password',{exact:true}).fill('fixture-password');
+    await page.route('**/api/auth/login', async route=>{
+      await new Promise(resolve=>setTimeout(resolve,500));
+      await route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({success:false,error:{code:'UNAVAILABLE',message:'Please retry sign in.'}})});
+    });
+    await page.getByRole('button',{name:'Sign in',exact:true}).tap();
+    await page.getByRole('button',{name:'Signing in…'}).waitFor();
+    await page.getByRole('alert').waitFor();
+    assert.equal(await page.getByLabel('Email address').inputValue(),'fixture@example.test');
+    await page.screenshot({path:path.join(output,'mobile-auth-short-viewport.png'),fullPage:true});
+    report.push('390x460 compressed viewport: sign-in busy state, immediate error, preserved values; native keyboard not emulated');
    }
    assert.deepEqual(errors,[]);
    await context.close();

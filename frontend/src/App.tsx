@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { AnimatePresence } from 'motion/react';
 import { BrowserRouter, Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { Navbar } from './components/Navbar';
@@ -173,12 +174,12 @@ const MainLayout: React.FC = () => {
       </main>
 
       {/* Global Auth Modal */}
-      {showAuthModal && (
+      <AnimatePresence>{showAuthModal && (
         <AuthModal
           onSuccess={() => setShowAuthModal(false)}
           onCancel={() => setShowAuthModal(false)}
         />
-      )}
+      )}</AnimatePresence>
 
       <footer className="cinema-footer">© {new Date().getFullYear()} CineSpot</footer>
     </div>

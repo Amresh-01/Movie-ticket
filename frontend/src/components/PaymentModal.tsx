@@ -1,4 +1,6 @@
 import { useDialog } from './useDialog';
+import { motion } from 'motion/react';
+import { dialogMotion } from './Motion';
 import React, { useState } from 'react';
 import { CountdownTimer } from './CountdownTimer';
 import { CheckCircle2, XCircle, AlertCircle, Lock } from 'lucide-react';
@@ -48,7 +50,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
 
 
   return (
-    <div
+    <motion.div {...dialogMotion}
       style={{
         position: 'fixed',
         inset: 0,
@@ -190,6 +192,6 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
           </div>
         </div>
       </div>
-    </div>
+    </motion.div>
   );
 };

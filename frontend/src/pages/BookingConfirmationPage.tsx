@@ -1,4 +1,5 @@
 import React from 'react';
+import { Reveal } from '../components/Motion';
 import type { BookingReceipt } from '../types';
 import { CheckCircle2, Ticket, Calendar, Clock, MapPin, ArrowRight, ShieldCheck } from 'lucide-react';
 import { BookingProgressIndicator } from '../components/BookingProgressIndicator';
@@ -26,7 +27,7 @@ export const BookingConfirmationPage: React.FC<BookingConfirmationPageProps> = (
   });
 
   return (
-    <div className="animate-fade-in" style={{ maxWidth: '680px', margin: '0 auto', padding: '16px 16px 40px' }}>
+    <div style={{ maxWidth: '680px', margin: '0 auto', padding: '16px 16px 40px' }}><Reveal>
       {/* Journey Progress Indicator */}
       <BookingProgressIndicator
         currentStep="confirmation"
@@ -180,6 +181,6 @@ export const BookingConfirmationPage: React.FC<BookingConfirmationPageProps> = (
           Explore More Movies <ArrowRight size={16} />
         </button>
       </div>
-    </div>
+    </Reveal></div>
   );
 };
