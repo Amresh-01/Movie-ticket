@@ -564,3 +564,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .catalog-state, .cinema-state { min-height: 180px; }
 .modal-overlay, .payment-dialog { max-height: 100dvh; overflow-y: auto; }
 @media (prefers-reduced-motion: reduce) { .catalog-art img, .detail-art img { animation: none; } }
+
+.schedule-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+.schedule-heading .btn { min-height: 44px; }
+.detail-show:disabled { cursor: not-allowed; background: transparent; border-color: #463d35; }
+.detail-show:disabled .detail-show-action { color: #bdb2a4; }

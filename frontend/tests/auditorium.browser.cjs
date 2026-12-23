@@ -25,6 +25,10 @@ async function main() {
    const errors=[]; page.on('pageerror',e=>errors.push(e.message));
    const seats=Array.from({length:80},(_,i)=>({seatId:'seat-'+i,showSeatId:'ss-'+i,row:String.fromCharCode(65+Math.floor(i/10)),number:i%10+1,status:i===9?'BOOKED':i===8?'HELD':'AVAILABLE',holdExpiresInSeconds:null}));
    const show={id:'fixture',movieId:'movie',movieTitle:'Afterlight',screenName:'Screen Two',timeZone:'Asia/Kolkata',price:'150.00',startTime:'2030-12-07T13:30:00Z',endTime:'2030-12-07T15:30:00Z'};
+   const movie={id:'movie',title:show.movieTitle,genre:'Drama',durationMin:120,language:'English',shows:[
+     {...show,id:'full',startTime:'2030-12-07T12:30:00Z',availableSeatsCount:0},
+     {...show,screen:{name:'Demo screen - Afterlight',timeZone:show.timeZone},availableSeatsCount:78}
+   ]};
    let conflict=false,releaseFail=false,expiry=300000,heldIds=[],holdDeadline=0;
    await page.addInitScript(()=>localStorage.setItem('token','fixture-only'));
    await page.addInitScript(() => {
@@ -44,6 +48,8 @@ async function main() {
    await page.route('**/api/**',async route=>{
     const url=new URL(route.request().url());let status=200;let data;
     if(url.pathname.endsWith('/auth/me'))data={user:{id:'customer',name:'Fixture customer',email:'fixture@example.test',role:'CUSTOMER'}};
+    else if(url.pathname.endsWith('/movies'))data={movies:[movie]};
+    else if(url.pathname.endsWith('/movies/movie'))data={movie};
     else if(url.pathname.endsWith('/seats')){
       if(holdDeadline && Date.now() >= holdDeadline) seats.forEach(s=>{if(s.status==='HELD_BY_YOU')s.status='AVAILABLE';});
       data={show,seats};
@@ -61,7 +67,27 @@ async function main() {
     await route.fulfill({status,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:JSON.stringify(status>=400?{success:false,error:{code:status===409?'SEAT_CURRENTLY_HELD':'INTERNAL_ERROR',message:status===409?'That seat was just taken. Choose another.':'Could not release. Try again.'}}:{success:true,data})});
    });
    if (!process.env.AUTH_ONLY) {
-   await page.goto('http://127.0.0.1:4179/shows/fixture/seats');
+   await page.goto('http://127.0.0.1:4179/');
+   await page.getByText('View showtimes').waitFor({timeout:5000});
+   assert.equal(await page.locator('.catalog-times button').count(),1);
+   await page.getByLabel('Genre',{exact:true}).selectOption('Drama');
+   await page.getByLabel('Genre',{exact:true}).selectOption('');
+   assert.match(await page.locator('.catalog-times').innerText(),/150[.]00/);
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+   await page.screenshot({path:path.join(output,mobile?'mobile-catalog.png':'desktop-catalog.png'),fullPage:true});
+   await page.getByText('View showtimes').click();
+   await page.locator('.detail-show').first().waitFor();
+   assert.equal(await page.locator('.detail-show').first().isDisabled(),true);
+   await page.screenshot({path:path.join(output,mobile?'mobile-details.png':'desktop-details.png'),fullPage:true});
+   movie.shows[0].availableSeatsCount=1;
+   await page.getByText('Refresh availability').click();
+   await page.getByRole('button',{name:/Choose seats/}).nth(1).waitFor({timeout:5000});
+   await page.getByRole('button',{name:/Demo screen.*Choose seats/}).click();
+   await page.waitForURL('**/shows/fixture/seats',{timeout:5000});
+   await page.getByRole('button',{name:'Seat A1, Available',exact:true}).waitFor({timeout:5000});
+   assert.deepEqual(errors,[]);
+   report.push((mobile?'Mobile':'Desktop')+' catalogue to available show passed');
+   if(process.env.CATALOG_ONLY){await context.close();continue;}
    const a1=page.getByRole('button',{name:'Seat A1, Available',exact:true});
    await a1.waitFor();
    assert.equal(await page.getByRole('button',{name:'Seat A10, Booked',exact:true}).isDisabled(),true);
