@@ -2,7 +2,8 @@ import { seatSubtotal } from '../utils/money';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { timing } from '../components/Motion';
 import React, { lazy, Suspense, useState, useEffect, useRef } from 'react';
-import { apiRequest } from '../api/client';
+import { watchSeats } from '../utils/seatEvents';
+import { API_URL, apiRequest } from '../api/client';
 import type { SeatInfo, ShowDetail, BookingReceipt, Movie } from '../types';
 const CinemaAuditorium3D = lazy(() => import('../components/CinemaAuditorium3D').then(module => ({ default: module.CinemaAuditorium3D })));
 import { Component, type ReactNode } from 'react';
@@ -71,30 +72,33 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
   const fetchingAvailability = useRef(false);
   const screenMetadata = useRef<{ showId: string; name: string; timeZone: string } | null>(null);
 
+  const retryAvailability = useRef(false);
+  const refreshPending = useRef(false);
   useEffect(() => {
-    fetchSeatData(true);
+    void fetchSeatData(show?.id !== showId);
+    const stop = watchSeats(API_URL + '/shows/' + encodeURIComponent(showId) + '/seat-events',
+      () => void fetchSeatData(false, true), () => retryAvailability.current);
+    return () => {
+      stop();
+      availabilityRequest.current++;
+      fetchingAvailability.current = false;
+      refreshPending.current = false;
+    };
+  }, [showId, user?.id]);
 
-    // Live seat updates: Auto-refresh seat availability every 3 seconds
-    // to catch real-time holds and bookings without manual page reload
-    const interval = setInterval(() => {
-      if (!document.hidden) fetchSeatData(false, true);
-    }, 3000);
-    const visible = () => { if (!document.hidden) fetchSeatData(false, true); };
-    document.addEventListener('visibilitychange', visible);
-
-    return () => { clearInterval(interval); document.removeEventListener('visibilitychange', visible); availabilityRequest.current++; fetchingAvailability.current = false; };
-  }, [showId]);
 
   const fetchSeatData = async (isInitial = false, isPolling = false) => {
-    if (isPolling && fetchingAvailability.current) return;
+    if (isPolling && fetchingAvailability.current) {
+      refreshPending.current = true;
+      return;
+    }
+    refreshPending.current = false;
     fetchingAvailability.current = true;
     const request = ++availabilityRequest.current;
     if (isInitial) setLoading(true);
 
     const res = await apiRequest<{ show: ShowDetail; seats: SeatInfo[] }>(`/shows/${showId}/seats`);
     if (request !== availabilityRequest.current) return;
-    fetchingAvailability.current = false;
-
     if (res.success && res.data) {
       setSeatLoadError(null);
       setMissingShow(false);
@@ -131,7 +135,10 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
       setSeatLoadError(res.error?.message || 'Could not load seating data.');
     }
 
-    if (isInitial) setLoading(false);
+    retryAvailability.current = !res.success && res.status !== 404;
+    fetchingAvailability.current = false;
+    setLoading(false);
+    if (refreshPending.current && !document.hidden) void fetchSeatData(false, true);
   };
 
   const handleToggleSeat = (seatId: string) => {

@@ -265,3 +265,56 @@ describe('PostgreSQL booking invariants', () => {
     expect((await f.action(id, 'cancel').expect(400)).body.error.code).toBe('CANCELLATION_DEADLINE_PASSED');
   });
 });
+
+it('seat stream invalidates on holds, expiry, payment and cancellation without exposing identities', async () => {
+  const f = await fixture();
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise<void>(resolve => server.once('listening', resolve));
+  const address = server.address();
+  if (!address || typeof address === 'string') throw Error('Missing test port');
+  const abort = new AbortController();
+  try {
+    const stream = await fetch('http://127.0.0.1:' + address.port + '/api/shows/' + f.show.id + '/seat-events',
+      { signal: abort.signal });
+    expect(stream.headers.get('content-type')).toContain('text/event-stream');
+    const reader = stream.body!.getReader();
+    let buffer = '';
+    async function nextEvent() {
+      while (!buffer.includes('\n\n')) {
+        const chunk = await reader.read();
+        if (chunk.done) throw Error('Stream ended early');
+        buffer += new TextDecoder().decode(chunk.value);
+      }
+      const end = buffer.indexOf('\n\n');
+      const event = buffer.slice(0, end);
+      buffer = buffer.slice(end + 2);
+      return event;
+    }
+    expect(await nextEvent()).toBe('data: ready');
+    const open = () => fetch(stream.url, { signal: abort.signal });
+    const otherTabs = await Promise.all(Array.from({ length: 7 }, open));
+    expect(otherTabs.every(response => response.ok)).toBe(true);
+    expect((await open()).status).toBe(429);
+    await otherTabs[0].body!.cancel();
+    await vi.waitFor(async () => expect((await open()).status).toBe(200));
+    const released = await f.reserve();
+    expect(await nextEvent()).toBe('data: changed');
+    await f.action(released, 'release').expect(200);
+    expect(await nextEvent()).toBe('data: changed');
+    const first = await f.reserve();
+    expect(await nextEvent()).toBe('data: changed');
+    await db.showSeat.updateMany({ where: { heldBookingId: first }, data: { heldUntil: new Date(0) } });
+    expect(await nextEvent()).toBe('data: changed');
+    await f.action(first, 'release').expect(200);
+    const id = await f.reserve();
+    expect(await nextEvent()).toBe('data: changed');
+    await f.action(id, 'pay').expect(200);
+    expect(await nextEvent()).toBe('data: changed');
+    await f.action(id, 'cancel').expect(200);
+    expect(await nextEvent()).toBe('data: changed');
+  } finally {
+    abort.abort();
+    server.closeAllConnections();
+    server.close();
+  }
+}, 25000);

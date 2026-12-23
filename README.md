@@ -66,7 +66,7 @@ The application models a standard single-screen auditorium with **80 physical se
 - Full CRUD controls for movies (edit/deactivate) and shows (delete with confirmed booking protection).
 
 ### 10. Live Seat Updates (Real-Time State Polling)
-- Automatic **3-second background polling** on open seat selection maps.
+- Seat maps use server-sent events with polling fallback.
 - When another user holds or books a seat, the seat map reflects the updated state in near real-time without requiring a page reload.
 
 ---
@@ -208,24 +208,13 @@ Movie-Ticket/
 
 ---
 
-## ⚖️ Concurrency & Real-Time Sync Strategy (Requirement 10)
+## Seat updates
 
-### Architectural Comparison: Polling vs. Server-Sent Events (SSE) vs. WebSockets
+GET /api/shows/:id/seat-events streams ready, changed and ping messages. No user, booking or seat IDs are sent in events. The browser fetches the authenticated seat map on connection and change. A hold request still decides ownership.
 
-| Metric / Consideration | Short Polling (Selected) | Server-Sent Events (SSE) | WebSockets (WS) |
-|---|---|---|---|
-| **Communication Flow** | Unidirectional HTTP client pull (`GET /shows/:id/seats`) | Unidirectional HTTP server push (`text/event-stream`) | Full-duplex bidirectional TCP stream |
-| **Connection Overhead** | Stateless HTTP requests (reusable via HTTP/2 keep-alive) | Open persistent HTTP socket per connected user | Persistent TCP connection per connected user |
-| **Edge & Serverless Compatibility** | **100% Compatible** with AWS Lambda, Vercel, Neon, Cloudflare Workers | Restricted connection duration on serverless, requires edge buffering | Requires dedicated, stateful application servers or managed gateways |
-| **Complexity & Reconnection** | Minimal (browser handles retries; no state to recover) | Medium (requires `Last-Event-ID` tracking, auto-reconnect handling) | High (requires heartbeat/ping-pong, backoff reconnects, room/channel state) |
-| **Bandwidth for 80 Seats** | Minimal (~2 KB gzipped JSON per interval) | Minimal event delta (~200 B per delta) | Minimal event delta (~200 B per delta) |
-| **Failure Recovery** | Automatic on next tick (no dead connection states) | Must detect dropped socket and reconnect | Complex reconnect logic and reconnection storms |
+Each API process reads the seats of each watched show every 1.5 seconds after the previous query completes, including time-based expiry and writes by other workers. The last disconnect stops that loop. Limits per process are 64 watched shows and 1,000 streams, with 8 concurrent streams and 60 connection attempts per IP per minute (IPv6 addresses grouped by prefix).
 
-### Why 3-Second Polling Was Chosen:
-1. **Serverless & Edge Alignment**: Modern cinema booking systems scale out elastically across stateless serverless instances and edge compute. WebSockets and long-lived SSE connections break standard stateless deployment architectures and require sticky sessions, Redis pub/sub backplanes, or dedicated connection routers.
-2. **5-Minute Hold Lifecycle Matching**: Seat holds last 300 seconds. An adaptive **3-second background polling cadence** guarantees that any seat claimed, released, or purchased by another customer is visible to all viewers within 3 seconds—well below human booking decision thresholds—without burning server memory on idle persistent connections.
-3. **Resilience & Proxy Traversal**: Standard HTTP polling traverses all enterprise firewalls, VPNs, mobile NATs, and mobile browser power-saving sleep modes cleanly without connection drops or socket synchronization issues.
-4. **Client-Side Conflict Auto-Resolution**: When the 3-second poll detects that a seat currently selected by the user has been claimed by another customer, the client automatically deselects the taken seat and updates the UI instantly, preventing stale hold submissions.
+A visible tab polls every three seconds before the first signal or after a disconnect. A watchdog checks for 20 seconds of silence. The browser retries the stream after 30 seconds from the previous attempt. Hidden tabs disconnect and refresh on return. These are timer settings, not latency guarantees.
 
 ---
 
