@@ -169,3 +169,6 @@
 .catalog-next span { width: 100%; color: var(--catalog-muted); font-size: .85rem; }
 .catalog-next strong, .catalog-times strong { color: var(--catalog-accent); }
 .catalog-filters select { max-width: 100%; }
+
+.catalog-venue { display:block; color:var(--catalog-accent); overflow-wrap:anywhere; }
+.catalog-times time { min-width:0; }

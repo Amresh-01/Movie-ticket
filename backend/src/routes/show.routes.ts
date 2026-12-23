@@ -1,3 +1,4 @@
+import { createScreen, screenSchema } from '../controllers/screen.controller';
 import { Router } from 'express';
 import {
   listScreens,
@@ -13,6 +14,7 @@ import { createShowSchema } from '../validators';
 
 const router = Router();
 
+router.post('/screens', authenticate, requireAdmin, validateBody(screenSchema), createScreen);
 router.get('/screens', authenticate, requireAdmin, listScreens);
 router.get('/:id', getShowById);
 router.get('/:id/seats', (req, res, next) => {

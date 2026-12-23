@@ -1,3 +1,4 @@
+import { TheatreSetup } from './pages/TheatreSetup';
 import React, { useState } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { BrowserRouter, Routes, Route, useNavigate, useLocation } from 'react-router-dom';
@@ -20,7 +21,15 @@ const MainLayout: React.FC = () => {
   const [selectedMovie, setSelectedMovie] = useState<Movie | null>(null);
   const [lastReceipt, setLastReceipt] = useState<BookingReceipt | null>(null);
   const [showAuthModal, setShowAuthModal] = useState<boolean>(false);
-  const [selectedCity, setSelectedCity] = useState<string>('New York • Times Square');
+  const [selectedCity, setSelectedCity] = useState(() => sessionStorage.getItem('cinemaCity') ?? '');
+
+  const locationFilter = {
+    city: selectedCity,
+    changeCity: (city: string) => {
+      sessionStorage.setItem('cinemaCity', city);
+      setSelectedCity(city);
+    },
+  };
 
   // Derive current view from current route path
   const getCurrentView = (): string => {
@@ -61,8 +70,6 @@ const MainLayout: React.FC = () => {
       {currentView !== 'login' && (
         <Navbar
           currentView={currentView}
-          selectedCity={selectedCity}
-          onCityChange={setSelectedCity}
           onNavigate={(view) => {
             if (view === 'login') {
               navigate('/auth');
@@ -84,7 +91,7 @@ const MainLayout: React.FC = () => {
           <Route
             path="/"
             element={
-              <MovieListPage
+              <MovieListPage {...locationFilter}
                 onSelectMovie={handleSelectMovie}
                 onSelectShow={handleSelectShow}
               />
@@ -95,7 +102,7 @@ const MainLayout: React.FC = () => {
           <Route
             path="/movies/:movieId"
             element={
-              <MovieDetailsPage
+              <MovieDetailsPage {...locationFilter}
                 movie={selectedMovie}
                 onBack={() => navigate('/')}
                 onSelectShow={handleSelectShow}
@@ -154,6 +161,7 @@ const MainLayout: React.FC = () => {
           />
 
           {/* Route 6: Admin Dashboard */}
+          <Route path="/admin/theatres" element={<TheatreSetup />} />
           <Route path="/admin" element={<AdminDashboard />} />
 
           {/* Route 7: Dedicated Full-Page Sign In / Sign Up View */}
@@ -164,7 +172,7 @@ const MainLayout: React.FC = () => {
           <Route
             path="*"
             element={
-              <MovieListPage
+              <MovieListPage {...locationFilter}
                 onSelectMovie={handleSelectMovie}
                 onSelectShow={handleSelectShow}
               />

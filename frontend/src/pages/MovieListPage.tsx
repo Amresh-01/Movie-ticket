@@ -6,6 +6,8 @@ import './MovieListPage.css';
 import { Reveal } from '../components/Motion';
 
 interface MovieListPageProps {
+  city: string;
+  changeCity: (value: string) => void;
   onSelectMovie: (movie: Movie) => void;
   onSelectShow: (showId: string) => void;
 }
@@ -27,6 +29,7 @@ function nextShows(movie: Movie) {
 function Screening({ show }: { show: ShowBrief }) {
   return <>
     <time dateTime={show.startTime}>
+      {show.screen?.theatre && <span className="catalog-venue">{show.screen.theatre.name} · {show.screen.theatre.city}</span>}
       {show.screen?.name.startsWith('Demo screen') ? 'Demo · ' : ''}
       {showtime(show.screen?.timeZone).format(new Date(show.startTime))}
     </time>
@@ -44,7 +47,7 @@ function Artwork({ url, eager = false }: { url?: string | null; eager?: boolean 
   );
 }
 
-export function MovieListPage({ onSelectMovie, onSelectShow }: MovieListPageProps) {
+export function MovieListPage({ city, changeCity, onSelectMovie, onSelectShow }: MovieListPageProps) {
   const [movies, setMovies] = useState<Movie[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -71,11 +74,16 @@ export function MovieListPage({ onSelectMovie, onSelectShow }: MovieListPageProp
   const search = query.trim().toLowerCase();
   const languages = [...new Set(movies.flatMap(movie => movie.language ? [movie.language] : []))].sort();
   const genres = [...new Set(movies.flatMap(genresOf))].sort();
-  const results = movies.filter(movie => (!genre || genresOf(movie).includes(genre)) && (!language || movie.language === language)
+  const cities = [...new Set(movies.flatMap(m => m.shows?.flatMap(s =>
+    s.screen?.theatre ? [s.screen.theatre.city] : []) ?? []))].sort();
+  const local = city ? movies.map(movie => ({
+    ...movie, shows: movie.shows?.filter(s => s.screen?.theatre?.city === city),
+  })).filter(movie => movie.shows?.length) : movies;
+  const results = local.filter(movie => (!genre || genresOf(movie).includes(genre)) && (!language || movie.language === language)
     && movie.title.toLowerCase().includes(search));
   const featured = !loading && !loadError && !search && !language && !genre
-    ? movies.find(movie => nextShows(movie).length && movie.posterUrl)
-      ?? movies.find(movie => nextShows(movie).length)
+    ? local.find(movie => nextShows(movie).length && movie.posterUrl)
+      ?? local.find(movie => nextShows(movie).length)
     : undefined;
 
   const next = featured && nextShows(featured)[0];
@@ -95,7 +103,7 @@ export function MovieListPage({ onSelectMovie, onSelectShow }: MovieListPageProp
                 <Screening show={next} />
               </div>
             )}
-            <button className="catalog-primary" onClick={() => onSelectMovie(featured)}>
+            <button className="catalog-primary" onClick={() => onSelectMovie(movies.find(item => item.id === featured.id) ?? featured)}>
               View showtimes <ArrowRight size={17} aria-hidden="true" />
             </button>
           </div>
@@ -109,6 +117,10 @@ export function MovieListPage({ onSelectMovie, onSelectShow }: MovieListPageProp
             {featured ? <h2 id="catalog-title">Movies</h2> : <h1 id="catalog-title">Movies</h1>}
           </div>
           <div className="catalog-filters">
+            {(cities.length > 0 || city) && <select aria-label="City" value={city} onChange={e => changeCity(e.target.value)}>
+              <option value="">All cities</option>
+              {[...new Set([...cities, city])].filter(Boolean).map(name => <option key={name}>{name}</option>)}
+            </select>}
             <label className="catalog-search">
               <Search size={18} aria-hidden="true" />
               <input type="search" aria-label="Search movie titles" placeholder="Search movie titles"
@@ -142,7 +154,7 @@ export function MovieListPage({ onSelectMovie, onSelectShow }: MovieListPageProp
           <div className="catalog-grid">
             {results.map(movie => (
               <article className="catalog-film" key={movie.id}>
-                <button className="catalog-film-link" onClick={() => onSelectMovie(movie)}>
+                <button className="catalog-film-link" onClick={() => onSelectMovie(movies.find(item => item.id === movie.id) ?? movie)}>
                   <Artwork url={movie.posterUrl} />
                   <span className="catalog-film-heading">
                     <span>{movie.title}</span><ArrowRight size={17} aria-hidden="true" />

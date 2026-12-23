@@ -11,7 +11,7 @@ export interface ShowBrief {
   id: string;
   movieId: string;
   screenId: string;
-  screen?: { name: string; timeZone: string };
+  screen?: { name: string; timeZone: string; theatre?: { city: string; name: string } | null };
   startTime: string;
   endTime: string;
   price: string;

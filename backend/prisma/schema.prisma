@@ -69,7 +69,20 @@ model Movie {
   shows       Show[]
 }
 
+model Theatre {
+  id String @id @default(uuid())
+  name String
+  city String
+  key String @unique
+  timeZone String
+  screens Screen[]
+}
+
 model Screen {
+  theatreId String?
+  theatre Theatre? @relation(fields: [theatreId], references: [id], onDelete: Restrict)
+  @@unique([theatreId, name])
+
   timeZone String @default("Asia/Kolkata")
   id    String @id @default(uuid())
   name  String @default("Screen 1")

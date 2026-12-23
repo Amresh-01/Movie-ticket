@@ -1,3 +1,4 @@
+import { screenLabel } from '../utils/screenLabel';
 import { availability, expire, expireHolds, lockBooking } from './availability';
 import { BookingStatus, PaymentStatus } from '@prisma/client';
 import prisma from '../utils/db';
@@ -281,7 +282,7 @@ export class BookingService {
         show: {
           include: {
             movie: true,
-            screen: true,
+            screen: { include: { theatre: { select: { name: true, city: true } } } },
           },
         },
         snapshots: true,
@@ -300,7 +301,7 @@ export class BookingService {
     return sorted.map((b) => ({
       id: b.id,
       movieTitle: b.show.movie.title,
-      screenName: b.show.screen.name,
+      screenName: screenLabel(b.show.screen),
       startTime: b.show.startTime,
       totalAmount: b.totalAmount.toFixed(2),
       status: b.status,

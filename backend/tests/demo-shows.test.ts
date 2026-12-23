@@ -20,7 +20,7 @@ it('enrolls only requested films, skips past times and renews without duplicates
   expect(list[0].endTime.toISOString()).toBe('2099-01-01T16:57:00.000Z');
   const app = createApp();
   const details = await request(app).get('/api/movies/' + movie.id).expect(200);
-  expect(details.body.data.movie.shows[0].screen).toEqual({ name: 'Demo screen · Demo fixture', timeZone: 'Asia/Kolkata' });
+  expect(details.body.data.movie.shows[0].screen).toEqual({ theatre: null, name: 'Demo screen · Demo fixture', timeZone: 'Asia/Kolkata' });
   const seats = await request(app).get('/api/shows/' + list[0].id + '/seats').expect(200);
   expect(seats.body.data.seats).toHaveLength(80);
   const next = new Date('2099-01-02T09:00:00Z');
