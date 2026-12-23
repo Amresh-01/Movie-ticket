@@ -210,7 +210,7 @@ export const getShowOccupancy = asyncHandler(async (req: Request, res: Response)
     }
   }
 
-  const totalSeats = show.showSeats.length || 80;
+  const totalSeats = show.showSeats.length;
   const occupancyRate = totalSeats > 0 ? Number(((bookedCount / totalSeats) * 100).toFixed(1)) : 0;
   const ledger = await prisma.$queryRaw<Array<{ source: string; net: string }>>`
     SELECT p.source::text, SUM(p.amount - COALESCE(r.amount, 0))::numeric(30,2)::text AS net

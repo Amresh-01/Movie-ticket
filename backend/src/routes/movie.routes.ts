@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   getMovies,
+  adminCatalogue,
   getMovieById,
   createMovie,
   updateMovie,
@@ -13,6 +14,7 @@ const router = Router();
 
 // Public endpoints
 router.get('/', getMovies);
+router.get('/admin', authenticate, requireAdmin, adminCatalogue);
 router.get('/:id', getMovieById);
 
 // Admin-only endpoints (supporting optional poster or avatar image file upload via multer)

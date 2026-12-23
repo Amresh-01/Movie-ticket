@@ -19,6 +19,8 @@ async function main() {
  const browser = await chromium.launch({executablePath:process.env.CHROME_PATH || undefined, headless:true,
    args:['--no-proxy-server','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  try {
+  if (!process.env.AUTH_ONLY) await require('./admin.browser.cjs')(browser, output);
+  if (process.env.ADMIN_ONLY) return;
   for(const mobile of process.env.AUTH_ONLY ? [true] : [false,true]) {
    const context = await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1440,height:1000},hasTouch:mobile,isMobile:mobile,reducedMotion:mobile?'reduce':'no-preference'});
    const page = await context.newPage();
