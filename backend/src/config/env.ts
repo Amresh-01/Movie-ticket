@@ -22,6 +22,8 @@ if (!Number.isSafeInteger(trustProxyHops) || trustProxyHops < 0) {
 }
 
 export const config = {
+  ticketOrigin: process.env.TICKET_ORIGIN || corsOrigins[0],
+  ticketEmailEnabled: process.env.TICKET_EMAIL_ENABLED === 'true',
   passwordResetEnabled: process.env.PASSWORD_RESET_ENABLED === 'true',
   resetOtpSecret: process.env.RESET_OTP_SECRET || '',
   googleClientId: process.env.GOOGLE_CLIENT_ID || '',
@@ -45,4 +47,10 @@ export const config = {
 if (config.passwordResetEnabled && (!config.googleClientId || !config.googleClientSecret || !config.googleRefreshToken ||
   !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(config.emailFromAddress) || config.resetOtpSecret.length < 32)) {
   throw new Error('Password reset requires Gmail OAuth credentials, EMAIL_FROM_ADDRESS and RESET_OTP_SECRET (at least 32 characters)');
+}
+
+if (!corsOrigins.includes(config.ticketOrigin)) throw new Error('TICKET_ORIGIN must be an allowed frontend origin');
+if (config.ticketEmailEnabled && (!config.googleClientId || !config.googleClientSecret || !config.googleRefreshToken ||
+  !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(config.emailFromAddress))) {
+  throw new Error('Ticket email requires Gmail OAuth credentials and EMAIL_FROM_ADDRESS');
 }

@@ -1,3 +1,4 @@
+import { VerifyTicket } from './components/TicketPass';
 import React, { useState } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { BrowserRouter, Routes, Route, useNavigate, useLocation } from 'react-router-dom';
@@ -80,6 +81,7 @@ const MainLayout: React.FC = () => {
       {/* Declarative React Router Routes */}
       <main style={{ flex: 1, paddingBottom: '40px' }}>
         <Routes>
+          <Route path="/verify-ticket" element={<VerifyTicket key={location.hash} />} />
           {/* Route 1: Movie Discovery Homepage */}
           <Route
             path="/"
@@ -125,7 +127,7 @@ const MainLayout: React.FC = () => {
           <Route
             path="/booking/confirmation/:bookingId"
             element={
-              lastReceipt ? (
+              lastReceipt && location.pathname === '/booking/confirmation/' + lastReceipt.id ? (
                 <BookingConfirmationPage
                   receipt={lastReceipt}
                   onNavigateToBookings={() => navigate('/my-bookings')}
@@ -133,6 +135,7 @@ const MainLayout: React.FC = () => {
                 />
               ) : (
                 <MyBookingsPage
+                  onViewConfirmation={handleBookingSuccess}
                   onExploreMovies={() => navigate('/')}
                 />
               )

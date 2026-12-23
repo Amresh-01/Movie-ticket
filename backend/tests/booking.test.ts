@@ -1,3 +1,5 @@
+import jsQR from 'jsqr';
+import { PNG } from 'pngjs';
 import { expireHolds } from '../src/services/availability';
 import { randomUUID } from 'node:crypto';
 import { Role } from '@prisma/client';
@@ -264,4 +266,53 @@ describe('PostgreSQL booking invariants', () => {
     await db.show.update({ where: { id: f.show.id }, data: { startTime: new Date(Date.now() + hour) } });
     expect((await f.action(id, 'cancel').expect(400)).body.error.code).toBe('CANCELLATION_DEADLINE_PASSED');
   });
+});
+
+it('ticket pass is owner-only, admin verified and revoked on cancellation', async () => {
+  const f = await fixture();
+  const id = await f.reserve();
+  const issue = (token: string) => request(app).get('/api/bookings/' + id + '/ticket').set('Authorization', token);
+  await issue(f.token).expect(409);
+  await f.action(id, 'pay').expect(200);
+  await issue(await account()).expect(404);
+  const { body: { data } } = await issue(f.token).expect(200);
+  expect(Buffer.from(data.pdf, 'base64').subarray(0, 5).toString()).toBe('%PDF-');
+  const image = PNG.sync.read(Buffer.from(data.png, 'base64'));
+  const decoded = jsQR(new Uint8ClampedArray(image.data), image.width, image.height);
+  expect(decoded?.data).toBe('http://localhost:5173/verify-ticket#' + data.code);
+  const staff = await account(Role.ADMIN);
+  const verify = (token: string, code: string) => request(app).post('/api/tickets/verify')
+    .set('Authorization', token).send({ code });
+  await verify(f.token, data.code).expect(403);
+  await verify(staff, data.code + 'x').expect(400);
+  expect((await verify(staff, data.code).expect(200)).body.data.seats).toEqual(['A1']);
+  await f.action(id, 'cancel').expect(200);
+  await verify(staff, data.code).expect(409);
+  await issue(f.token).expect(409);
+});
+
+it('ticket email attaches a PDF once across a payment replay', async () => {
+  const { config } = await import('../src/config/env');
+  const saved = { ...config };
+  const fetcher = vi.fn()
+    .mockResolvedValueOnce(new Response(JSON.stringify({ access_token: 'fixture', expires_in: 3600 })))
+    .mockResolvedValueOnce(new Response('{}'));
+  vi.stubGlobal('fetch', fetcher);
+  Object.assign(config, { ticketEmailEnabled: true, emailFromAddress: 'sender@example.test',
+    googleClientId: 'test', googleClientSecret: 'test', googleRefreshToken: 'test' });
+  try {
+    const f = await fixture();
+    const id = await f.reserve();
+    const pay = () => f.action(id, 'pay').set('Idempotency-Key', 'mail-once').expect(200);
+    await pay();
+    await pay();
+    await vi.waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2), { timeout: 3000 });
+    const mime = Buffer.from(JSON.parse(fetcher.mock.calls[1][1].body).raw, 'base64url').toString();
+    expect(mime).toContain('Content-Type: application/pdf');
+    expect(mime).toContain('JVBERi');
+    expect(mime).toMatch(/To: [a-f0-9-]+@example.test/);
+  } finally {
+    Object.assign(config, saved);
+    vi.unstubAllGlobals();
+  }
 });
