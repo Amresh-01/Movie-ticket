@@ -1,0 +1,33 @@
+import request from 'supertest';
+import { createApp } from '../src/app';
+import { expect, it } from 'vitest';
+import db from '../src/utils/db';
+import { refreshDemoShows } from '../src/services/demoShows';
+
+it('enrolls only requested films, skips past times and renews without duplicates or replacing existing shows', async () => {
+  const [database] = await db.$queryRaw<{ name: string }[]>`SELECT current_database() AS name`;
+  expect(database.name).toBe('cinespot_test');
+  const movie = await db.movie.create({ data: { title: 'Demo fixture', description: 'Test', durationMin: 192 } });
+  const now = new Date('2099-01-01T09:00:00Z');
+  const screenId = movie.id;
+  await refreshDemoShows(now);
+  expect(await db.screen.findUnique({ where: { id: screenId } })).toBeNull();
+  await Promise.all([refreshDemoShows(now, [screenId]), refreshDemoShows(now, [screenId])]);
+  const list = await db.show.findMany({ where: { screenId }, orderBy: { startTime: 'asc' }, include: { _count: { select: { showSeats: true } } } });
+  expect(list).toHaveLength(13);
+  expect(list.every(s => s._count.showSeats === 80 && s.price.toFixed(2) === '150.00')).toBe(true);
+  expect(list[0].startTime.toISOString()).toBe('2099-01-01T13:30:00.000Z');
+  expect(list[0].endTime.toISOString()).toBe('2099-01-01T16:57:00.000Z');
+  const app = createApp();
+  const details = await request(app).get('/api/movies/' + movie.id).expect(200);
+  expect(details.body.data.movie.shows[0].screen).toEqual({ name: 'Demo screen · Demo fixture', timeZone: 'Asia/Kolkata' });
+  const seats = await request(app).get('/api/shows/' + list[0].id + '/seats').expect(200);
+  expect(seats.body.data.seats).toHaveLength(80);
+  const next = new Date('2099-01-02T09:00:00Z');
+  await refreshDemoShows(next);
+  expect(await db.show.count({ where: { screenId, startTime: { gt: next } } })).toBe(13);
+  expect(await db.show.findUnique({ where: { id: list[3].id } })).not.toBeNull();
+  await db.show.deleteMany({ where: { screenId } });
+  await db.screen.delete({ where: { id: screenId } });
+  await db.movie.delete({ where: { id: movie.id } });
+}, 30000);

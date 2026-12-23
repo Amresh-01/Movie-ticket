@@ -1,3 +1,4 @@
+import { demoPrefix } from '../services/demoShows';
 import { Temporal } from '@js-temporal/polyfill';
 import { randomUUID } from 'node:crypto';
 import { availability, expireHolds } from '../services/availability';
@@ -111,7 +112,7 @@ export const getShowSeats = asyncHandler<AuthenticatedRequest>(async (req: Authe
 });
 
 export const listScreens = asyncHandler(async (_req: Request, res: Response) => {
-  const screens = await prisma.screen.findMany({ select: { id: true, name: true, timeZone: true }, orderBy: { name: 'asc' } });
+  const screens = await prisma.screen.findMany({ where: { NOT: { name: { startsWith: demoPrefix } } }, select: { id: true, name: true, timeZone: true }, orderBy: { name: 'asc' } });
   res.json(new ApiResponse(200, { screens }, 'Screens retrieved'));
 });
 
@@ -133,7 +134,7 @@ export const createShow = asyncHandler(async (req: Request, res: Response) => {
     },
   });
 
-  if (!screen) {
+  if (!screen || screen.name.startsWith(demoPrefix)) {
     throw new ApiError(404, 'Screen not found', [], 'SCREEN_NOT_FOUND');
   }
 

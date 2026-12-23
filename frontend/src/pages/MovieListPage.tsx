@@ -10,7 +10,8 @@ interface MovieListPageProps {
   onSelectShow: (showId: string) => void;
 }
 
-const showtime = new Intl.DateTimeFormat(undefined, {
+const showtime = (timeZone?: string) => new Intl.DateTimeFormat(undefined, {
+  timeZone,
   weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
 });
 
@@ -116,7 +117,7 @@ export function MovieListPage({ onSelectMovie, onSelectShow }: MovieListPageProp
                 <div className="catalog-times" aria-label={movie.title + ' showtimes'}>
                   {movie.shows?.length ? movie.shows.slice(0, 2).map(show => (
                     <button key={show.id} onClick={() => onSelectShow(show.id)}>
-                      <time dateTime={show.startTime}>{showtime.format(new Date(show.startTime))}</time>
+                      <time dateTime={show.startTime}>{show.screen?.name.startsWith('Demo screen') ? 'Demo · ' : ''}{showtime(show.screen?.timeZone).format(new Date(show.startTime))}</time>
                     </button>
                   )) : <span>No showtimes scheduled</span>}
                 </div>

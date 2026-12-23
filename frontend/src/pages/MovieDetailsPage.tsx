@@ -39,7 +39,7 @@ export function MovieDetailsPage({ movie: initial, onBack, onSelectShow }: Movie
   const back = () => onBack ? onBack() : navigate('/');
   const groups = new Map<string, NonNullable<Movie['shows']>>();
   for (const show of movie?.shows ?? []) {
-    const key = new Date(show.startTime).toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' });
+    const key = new Date(show.startTime).toLocaleDateString([], { timeZone: show.screen?.timeZone, year: 'numeric', month: 'short', day: 'numeric' });
     groups.set(key, [...(groups.get(key) ?? []), show]);
   }
   const dates = [...groups.keys()];
@@ -74,7 +74,8 @@ export function MovieDetailsPage({ movie: initial, onBack, onSelectShow }: Movie
                 <motion.div key={selected} className="detail-shows" initial={reduced ? false : { opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} transition={timing}>
                   {(groups.get(selected) ?? []).map(show => (
                     <button key={show.id} className="detail-show" onClick={() => onSelectShow ? onSelectShow(show.id) : navigate('/shows/' + show.id + '/seats')}>
-                      <span className="detail-show-time">{new Date(show.startTime).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span>
+                      <span className="detail-show-time">{new Date(show.startTime).toLocaleTimeString([], { timeZone: show.screen?.timeZone, hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })}</span>
+                      {show.screen && <span>{show.screen.name}</span>}
                       <span>₹{show.price} per seat</span>
                       {show.availableSeatsCount !== undefined && <span className="detail-credit">{show.availableSeatsCount} seats available</span>}
                       <span className="detail-show-action">Choose seats <ArrowRight size={17} /></span>
