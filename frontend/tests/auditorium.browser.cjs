@@ -19,6 +19,8 @@ async function main() {
  const browser = await chromium.launch({executablePath:process.env.CHROME_PATH || undefined, headless:true,
    args:['--no-proxy-server','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  try {
+  await require('./customer.browser.cjs')(browser, output);
+  if(process.env.ROUTES_ONLY) return;
   for(const mobile of process.env.AUTH_ONLY ? [true] : [false,true]) {
    const context = await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1440,height:1000},hasTouch:mobile,isMobile:mobile,reducedMotion:mobile?'reduce':'no-preference'});
    const page = await context.newPage();
@@ -57,6 +59,9 @@ async function main() {
     } else if(url.pathname.endsWith('/simulate-payment')){
       const success=route.request().postDataJSON().status==='SUCCESS';
       data=success?{bookingId:'fixture-booking',status:'CONFIRMED',movieTitle:show.movieTitle,totalAmount:(heldIds.length*150).toFixed(2),startTime:show.startTime,seats:heldIds.map(id=>{const seat=seats.find(s=>s.seatId===id);return seat.row+seat.number;}),confirmedAt:new Date().toISOString()}:{status:'PAYMENT_FAILED'};
+    } else if(url.pathname.endsWith('/bookings/my')) {
+      data={bookings:[{id:'fixture-booking',movieTitle:show.movieTitle,screenName:show.screenName,status:'CONFIRMED',
+       totalAmount:(heldIds.length*150).toFixed(2),startTime:show.startTime,seats:heldIds.map(id=>{const seat=seats.find(s=>s.seatId===id);return seat.row+seat.number;})}]};
     } else data={bookings:[]};
     await route.fulfill({status,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:JSON.stringify(status>=400?{success:false,error:{code:status===409?'SEAT_CURRENTLY_HELD':'INTERNAL_ERROR',message:status===409?'That seat was just taken. Choose another.':'Could not release. Try again.'}}:{success:true,data})});
    });
