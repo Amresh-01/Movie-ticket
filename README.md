@@ -212,7 +212,7 @@ Movie-Ticket/
 
 GET /api/shows/:id/seat-events streams ready, changed and ping messages. No user, booking or seat IDs are sent in events. The browser fetches the authenticated seat map on connection and change. A hold request still decides ownership.
 
-Each API process reads the seats of each watched show every 1.5 seconds after the previous query completes, including time-based expiry and writes by other workers. The last disconnect stops that loop. Limits per process are 64 watched shows and 1,000 streams, with 60 connection attempts per IP per minute.
+Each API process reads the seats of each watched show every 1.5 seconds after the previous query completes, including time-based expiry and writes by other workers. The last disconnect stops that loop. Limits per process are 64 watched shows and 1,000 streams, with 8 concurrent streams and 60 connection attempts per IP per minute (IPv6 addresses grouped by prefix).
 
 A visible tab polls every three seconds before the first signal or after a disconnect. A watchdog checks for 20 seconds of silence. The browser retries the stream after 30 seconds from the previous attempt. Hidden tabs disconnect and refresh on return. These are timer settings, not latency guarantees.
 

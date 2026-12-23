@@ -291,6 +291,12 @@ it('seat stream invalidates on holds, expiry, payment and cancellation without e
       return event;
     }
     expect(await nextEvent()).toBe('data: ready');
+    const open = () => fetch(stream.url, { signal: abort.signal });
+    const otherTabs = await Promise.all(Array.from({ length: 7 }, open));
+    expect(otherTabs.every(response => response.ok)).toBe(true);
+    expect((await open()).status).toBe(429);
+    await otherTabs[0].body!.cancel();
+    await vi.waitFor(async () => expect((await open()).status).toBe(200));
     const released = await f.reserve();
     expect(await nextEvent()).toBe('data: changed');
     await f.action(released, 'release').expect(200);
