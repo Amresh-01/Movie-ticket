@@ -26,8 +26,8 @@ async function main() {
    const seats=Array.from({length:80},(_,i)=>({seatId:'seat-'+i,showSeatId:'ss-'+i,row:String.fromCharCode(65+Math.floor(i/10)),number:i%10+1,status:i===9?'BOOKED':i===8?'HELD':'AVAILABLE',holdExpiresInSeconds:null}));
    const show={id:'fixture',movieId:'movie',movieTitle:'Afterlight',screenName:'Screen Two',timeZone:'Asia/Kolkata',price:'150.00',startTime:'2030-12-07T13:30:00Z',endTime:'2030-12-07T15:30:00Z'};
    const movie={id:'movie',title:show.movieTitle,genre:'Drama',durationMin:120,language:'English',shows:[
-     {...show,id:'full',startTime:'2030-12-07T12:30:00Z',availableSeatsCount:0},
-     {...show,screen:{name:'Demo screen - Afterlight',timeZone:show.timeZone},availableSeatsCount:78}
+     {...show,id:'full',screen:{name:'Hall A',timeZone:show.timeZone,theatre:{name:'Regal',city:'Pune'}},startTime:'2030-12-07T12:30:00Z',availableSeatsCount:0},
+     {...show,screen:{name:'Demo screen - Afterlight',timeZone:show.timeZone,theatre:{name:'Meridian',city:'Mumbai'}},availableSeatsCount:78}
    ]};
    let conflict=false,releaseFail=false,expiry=300000,heldIds=[],holdDeadline=0;
    await page.addInitScript(()=>localStorage.setItem('token','fixture-only'));
@@ -67,6 +67,28 @@ async function main() {
     await route.fulfill({status,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:JSON.stringify(status>=400?{success:false,error:{code:status===409?'SEAT_CURRENTLY_HELD':'INTERNAL_ERROR',message:status===409?'That seat was just taken. Choose another.':'Could not release. Try again.'}}:{success:true,data})});
    });
    if (!process.env.AUTH_ONLY) {
+   const staff=await context.newPage();
+   await staff.addInitScript(()=>localStorage.setItem('token','fixture-only'));
+   staff.setDefaultTimeout(6000);
+   let createdScreen;
+   await staff.route('**/api/**',async route=>{
+     const req=route.request();
+     const data=req.url().endsWith('/auth/me') ? {user:{id:'staff',role:'ADMIN',name:'Test'}} : {screens:[]};
+     if(req.method()==='POST') createdScreen=req.postDataJSON();
+     await route.fulfill({json:{success:true,data},headers:{'Access-Control-Allow-Origin':'*'}});
+   });
+   await staff.goto('http://127.0.0.1:4179/admin/theatres');
+   await staff.getByLabel('City',{exact:true}).fill('Mumbai');
+   await staff.getByLabel('Theatre name').fill('Meridian');
+   await staff.getByLabel('Screen name').fill('Hall A');
+   await staff.getByLabel('Rows',{exact:true}).fill('3');
+   await staff.getByLabel('Seats per row').fill('6');
+   await staff.getByRole('button',{name:'Create screen'}).click();
+   await staff.getByText('Hall A created with 18 seats.').waitFor({timeout:4000});
+   assert.deepEqual(createdScreen,{name:'Meridian',city:'Mumbai',screen:'Hall A',timeZone:'Asia/Kolkata',rows:3,columns:6});
+   assert.equal(await staff.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+   await staff.screenshot({path:path.join(output,mobile?'mobile-theatre.png':'desktop-theatre.png'),fullPage:true});
+   await staff.close();
    await page.goto('http://127.0.0.1:4179/');
    await page.getByText('View showtimes').waitFor({timeout:5000});
    assert.equal(await page.locator('.catalog-times button').count(),1);
@@ -75,7 +97,18 @@ async function main() {
    assert.match(await page.locator('.catalog-times').innerText(),/150[.]00/);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
    await page.screenshot({path:path.join(output,mobile?'mobile-catalog.png':'desktop-catalog.png'),fullPage:true});
+   await page.getByLabel('City',{exact:true}).selectOption('Mumbai');
    await page.getByText('View showtimes').click();
+   await page.locator('.detail-show').first().waitFor();
+   assert.equal(await page.locator('.detail-show').count(),1);
+   await page.getByText('Meridian · Mumbai').waitFor({timeout:4000});
+   movie.shows[1].availableSeatsCount=73;
+   await page.getByText('Refresh availability').click();
+   await page.getByText('73 seats available').waitFor({timeout:4000});
+   await page.getByText('Meridian · Mumbai').waitFor({timeout:4000});
+   assert.equal(await page.locator('.detail-show').count(),1);
+   await page.screenshot({path:path.join(output,mobile?'mobile-city.png':'desktop-city.png'),fullPage:true});
+   await page.getByText('Mumbai · Show all cities').click();
    await page.locator('.detail-show').first().waitFor();
    assert.equal(await page.locator('.detail-show').first().isDisabled(),true);
    await page.screenshot({path:path.join(output,mobile?'mobile-details.png':'desktop-details.png'),fullPage:true});

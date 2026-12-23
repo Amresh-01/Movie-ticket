@@ -1,3 +1,4 @@
+import { screenLabel } from '../utils/screenLabel';
 import { demoPrefix } from '../services/demoShows';
 import { Temporal } from '@js-temporal/polyfill';
 import { randomUUID } from 'node:crypto';
@@ -19,7 +20,7 @@ export const getShowById = asyncHandler(async (req: Request, res: Response) => {
     where: { id },
     include: {
       movie: true,
-      screen: true,
+      screen: { include: { theatre: { select: { name: true, city: true } } } },
     },
   });
 
@@ -40,7 +41,7 @@ export const getShowSeats = asyncHandler<AuthenticatedRequest>(async (req: Authe
     where: { id },
     include: {
       movie: true,
-      screen: true,
+      screen: { include: { theatre: { select: { name: true, city: true } } } },
       showSeats: {
         include: {
           seat: true,
@@ -97,7 +98,7 @@ export const getShowSeats = asyncHandler<AuthenticatedRequest>(async (req: Authe
           id: show.id,
           movieId: show.movieId,
           movieTitle: show.movie.title,
-          screenName: show.screen.name,
+          screenName: screenLabel(show.screen),
           timeZone: show.screen.timeZone,
           posterUrl: show.movie.posterUrl,
           startTime: show.startTime,
@@ -112,8 +113,8 @@ export const getShowSeats = asyncHandler<AuthenticatedRequest>(async (req: Authe
 });
 
 export const listScreens = asyncHandler(async (_req: Request, res: Response) => {
-  const screens = await prisma.screen.findMany({ where: { NOT: { name: { startsWith: demoPrefix } } }, select: { id: true, name: true, timeZone: true }, orderBy: { name: 'asc' } });
-  res.json(new ApiResponse(200, { screens }, 'Screens retrieved'));
+  const screens = await prisma.screen.findMany({ where: { NOT: { name: { startsWith: demoPrefix } } }, select: { id: true, name: true, timeZone: true, theatre: {select: { name: true, city: true }} }, orderBy: { name: 'asc' } });
+  res.json(new ApiResponse(200, { screens: screens.map(s => ({...s, name: screenLabel(s)})) }, 'Screens retrieved'));
 });
 
 export const createShow = asyncHandler(async (req: Request, res: Response) => {

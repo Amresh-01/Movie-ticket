@@ -7,12 +7,14 @@ import { motion, useReducedMotion } from 'motion/react';
 import { timing } from '../components/Motion';
 
 interface MovieDetailsPageProps {
+  city: string;
+  changeCity: (city: string) => void;
   movie?: Movie | null;
   onBack?: () => void;
   onSelectShow?: (id: string) => void;
 }
 
-export function MovieDetailsPage({ movie: initial, onBack, onSelectShow }: MovieDetailsPageProps) {
+export function MovieDetailsPage({ city, changeCity, movie: initial, onBack, onSelectShow }: MovieDetailsPageProps) {
   const { movieId } = useParams();
   const navigate = useNavigate();
   const [movie, setMovie] = useState<Movie | null>(initial ?? null);
@@ -39,6 +41,7 @@ export function MovieDetailsPage({ movie: initial, onBack, onSelectShow }: Movie
   const back = () => onBack ? onBack() : navigate('/');
   const groups = new Map<string, NonNullable<Movie['shows']>>();
   for (const show of movie?.shows ?? []) {
+    if (city && show.screen?.theatre?.city !== city) continue;
     const key = new Date(show.startTime).toLocaleDateString([], { timeZone: show.screen?.timeZone, year: 'numeric', month: 'short', day: 'numeric' });
     groups.set(key, [...(groups.get(key) ?? []), show]);
   }
@@ -69,6 +72,7 @@ export function MovieDetailsPage({ movie: initial, onBack, onSelectShow }: Movie
               <h2 id="showtimes-title">Showtimes</h2>
               <button className="btn btn-outline" onClick={() => setRetry(value => value + 1)}>Refresh availability</button>
             </div>
+            {city && <button className="btn btn-outline" onClick={() => changeCity('')}>{city} · Show all cities</button>}
             {dates.length ? (
               <>
                 <div className="detail-dates" aria-label="Show dates">
@@ -78,6 +82,7 @@ export function MovieDetailsPage({ movie: initial, onBack, onSelectShow }: Movie
                   {(groups.get(selected) ?? []).map(show => (
                     <button key={show.id} className="detail-show" disabled={show.availableSeatsCount === 0} onClick={() => onSelectShow ? onSelectShow(show.id) : navigate('/shows/' + show.id + '/seats')}>
                       <span className="detail-show-time">{new Date(show.startTime).toLocaleTimeString([], { timeZone: show.screen?.timeZone, hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })}</span>
+                      {show.screen?.theatre && <span>{show.screen.theatre.name} · {show.screen.theatre.city}</span>}
                       {show.screen && <span>{show.screen.name}</span>}
                       <span>₹{show.price} per seat</span>
                       {show.availableSeatsCount !== undefined && <span className="detail-credit">{show.availableSeatsCount} seats available</span>}
