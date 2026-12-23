@@ -221,3 +221,15 @@ export const deleteMovie = asyncHandler(async (req: Request, res: Response) => {
 
   res.json(new ApiResponse(200, { message: 'Movie deleted successfully' }, 'Movie deleted successfully'));
 });
+
+export const adminCatalogue = asyncHandler(async (_req: Request, res: Response) => {
+  const movies = await prisma.movie.findMany({
+    orderBy: { title: 'asc' },
+    include: { shows: {
+      where: { startTime: { gte: new Date() } },
+      orderBy: { startTime: 'asc' },
+      select: { id: true, startTime: true, screen: { select: { name: true, timeZone: true } } },
+    } },
+  });
+  res.set('Cache-Control', 'no-store').json(new ApiResponse(200, { movies }, 'Admin catalogue'));
+});

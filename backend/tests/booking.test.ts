@@ -265,3 +265,14 @@ describe('PostgreSQL booking invariants', () => {
     expect((await f.action(id, 'cancel').expect(400)).body.error.code).toBe('CANCELLATION_DEADLINE_PASSED');
   });
 });
+
+it('admin catalogue includes inactive films and venue details only for staff', async () => {
+  const f = await fixture();
+  await db.movie.update({where:{id:f.show.movieId},data:{isActive:false}});
+  const list = () => request(app).get('/api/movies/admin');
+  await list().expect(401);
+  await list().set('Authorization', f.token).expect(403);
+  const result = await list().set('Authorization', await account(Role.ADMIN)).expect(200);
+  expect(result.body.data.movies.find((m: {id:string}) => m.id === f.show.movieId))
+    .toMatchObject({isActive:false, shows:[{id:f.show.id,screen:{timeZone:expect.any(String)}}]});
+});
