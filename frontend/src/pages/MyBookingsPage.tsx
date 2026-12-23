@@ -131,7 +131,7 @@ export const MyBookingsPage: React.FC<MyBookingsPageProps> = ({
 
         {onExploreMovies && (
           <button onClick={onExploreMovies} className="btn btn-outline" style={{ padding: '8px 16px', fontSize: '0.85rem' }}>
-            Book More Tickets
+            Browse movies
           </button>
         )}
       </div>
@@ -175,14 +175,14 @@ export const MyBookingsPage: React.FC<MyBookingsPageProps> = ({
           className={`btn ${activeTab === 'PAST' ? 'btn-primary' : 'btn-outline'}`}
           style={{ padding: '8px 18px', fontSize: '0.88rem', borderRadius: '10px' }}
         >
-          Past / Expired ({pastBookings.length})
+          Other bookings ({pastBookings.length})
         </button>
       </div>
 
       {loadError ? (
           <div role="alert"><p>{loadError}</p><button onClick={fetchBookings}>Retry</button></div>
         ) : loading ? (
-        <div style={{ textAlign: 'center', padding: '60px', color: '#bdb2a4' }}>Loading verified tickets...</div>
+        <div style={{ textAlign: 'center', padding: '60px', color: '#bdb2a4' }}>Loading bookings…</div>
       ) : displayBookings.length === 0 ? (
         <div className="glass-panel" style={{ padding: '60px', textAlign: 'center', color: '#bdb2a4' }}>
           <Ticket size={48} style={{ opacity: 0.3, marginBottom: '16px' }} />
@@ -212,7 +212,7 @@ export const MyBookingsPage: React.FC<MyBookingsPageProps> = ({
                 transition: 'transform 0.2s ease, border-color 0.2s ease',
               }}
             >
-              <div style={{ flex: 1, minWidth: '240px' }}>
+              <div style={{ flex: 1, minWidth: 'min(240px, 100%)', overflowWrap: 'anywhere' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px', flexWrap: 'wrap' }}>
                   <h3 style={{ fontSize: '1.35rem', fontWeight: 600 }}>{booking.movieTitle}</h3>
                   {getStatusBadge(booking.status)}
@@ -228,7 +228,7 @@ export const MyBookingsPage: React.FC<MyBookingsPageProps> = ({
                     }}
                     title={`Booking ID: ${booking.id}`}
                   >
-                    ID: {booking.id.slice(0, 8)}...
+                    ID: {booking.id.slice(0, 8)}
                   </span>
                 </div>
 
@@ -280,7 +280,7 @@ export const MyBookingsPage: React.FC<MyBookingsPageProps> = ({
                 </div>
 
                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                  {booking.status === 'CONFIRMED' && (
+                  {booking.status === 'CONFIRMED' && booking.canCancel && (
                     <button
                       onClick={() => handleCancelBooking(booking.id)}
                       disabled={cancellingId === booking.id}
@@ -305,7 +305,7 @@ export const MyBookingsPage: React.FC<MyBookingsPageProps> = ({
                       className="btn btn-outline"
                       style={{ padding: '8px 14px', fontSize: '0.85rem' }}
                     >
-                      View Ticket Pass <ChevronRight size={14} />
+                      View ticket <ChevronRight size={14} />
                     </button>
                   )}
                 </div>

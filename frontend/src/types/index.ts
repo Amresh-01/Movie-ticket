@@ -58,6 +58,7 @@ export interface ShowDetail {
 }
 
 export interface BookingReceipt {
+  canCancel?: boolean;
   id: string;
   movieTitle: string;
   screenName: string;

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { apiRequest } from '../api/client';
 import type { Movie, SeatInfo } from '../types';
 import { ShieldCheck, Plus, Calendar, Film, BarChart3, Trash2, Edit2, X, Lock } from 'lucide-react';
@@ -39,15 +39,18 @@ export const AdminDashboard: React.FC = () => {
   const [screens, setScreens] = useState<ScreenOption[]>([]);
   const [screenId, setScreenId] = useState('');
   const screen = screens.find(item => item.id === screenId);
-  useEffect(() => {
-    if (user?.role !== 'ADMIN') return;
-    void apiRequest<{ screens: ScreenOption[] }>('/shows/screens').then(res => {
-      if (res.success && res.data) {
-        setScreens(res.data.screens);
-        setScreenId(res.data.screens[0]?.id ?? '');
-      } else setFormFeedback({ message: 'Could not load screens', isError: true });
-    });
-  }, [user?.role]);
+  const [movieState, setMovieState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [screenState, setScreenState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [scheduling, setScheduling] = useState(false);
+  const fetchScreens = useCallback(async () => {
+    setScreenState('loading');
+    const res = await apiRequest<{ screens: ScreenOption[] }>('/shows/screens');
+    if (!res.success || !res.data) return setScreenState('error');
+    const list = res.data.screens;
+    setScreens(list);
+    setScreenId(id => list.some(item => item.id === id) ? id : list[0]?.id ?? '');
+    setScreenState('ready');
+  }, []);
 
   // New Show Form State
   const [showMovieId, setShowMovieId] = useState<string>('');
@@ -74,23 +77,27 @@ export const AdminDashboard: React.FC = () => {
     { label: 'Cinema Reel', url: 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=800' },
   ];
 
-  useEffect(() => {
-    fetchMovies();
+  const fetchMovies = useCallback(async () => {
+    setMovieState('loading');
+    const res = await apiRequest<{ movies: Movie[] }>('/movies');
+    if (!res.success || !res.data) return setMovieState('error');
+    const list = res.data.movies;
+    setMovies(list);
+    setShowMovieId(id => list.some(item => item.id === id) ? id : list[0]?.id ?? '');
+    setMovieState('ready');
   }, []);
 
-  const fetchMovies = async () => {
-    const res = await apiRequest<{ movies: Movie[] }>('/movies');
-    if (res.success && res.data) {
-      setMovies(res.data.movies);
-      if (res.data.movies.length > 0 && !showMovieId) {
-        setShowMovieId(res.data.movies[0].id);
-      }
-    }
-  };
+  useEffect(() => {
+    if (user?.role !== 'ADMIN') return;
+    void fetchMovies();
+    void fetchScreens();
+  }, [user?.role, fetchMovies, fetchScreens]);
 
+  const canSchedule = movieState === 'ready' && screenState === 'ready' && !!screen && !!showMovieId && !scheduling;
   const handleCreateShow = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!screen) return;
+    if (!screen || !canSchedule) return;
+    setScheduling(true);
     setFormFeedback(null);
 
     const res = await apiRequest('/shows', {
@@ -104,6 +111,7 @@ export const AdminDashboard: React.FC = () => {
       }),
     });
 
+    setScheduling(false);
     if (res.success) {
       setFormFeedback({ message: 'Show created successfully', isError: false });
       setShowStartTime('');
@@ -374,13 +382,18 @@ export const AdminDashboard: React.FC = () => {
             </div>
           )}
 
+          {(movieState === 'loading' || screenState === 'loading') && <p role="status">Loading schedule options…</p>}
+          {movieState === 'error' && <p role="alert">Couldn’t load movies. <button className="btn btn-outline" onClick={fetchMovies}>Retry movies</button></p>}
+          {screenState === 'error' && <p role="alert">Couldn’t load screens. <button className="btn btn-outline" onClick={fetchScreens}>Retry screens</button></p>}
+          {movieState === 'ready' && !movies.length && <p role="status">Add a movie before scheduling a show.</p>}
+          {screenState === 'ready' && !screens.length && <p role="status">No screens are configured.</p>}
           <form onSubmit={handleCreateShow} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <div>
-              <label style={{ display: 'block', fontSize: '0.8rem', color: '#cbd5e1', marginBottom: '4px' }}>
+              <label htmlFor="schedule-movie" style={{ display: 'block', fontSize: '0.8rem', color: '#cbd5e1', marginBottom: '4px' }}>
                 Select Movie
               </label>
               <select
-                value={showMovieId}
+                id="schedule-movie" required disabled={!movies.length} value={showMovieId}
                 onChange={(e) => setShowMovieId(e.target.value)}
                 style={{
                   width: '100%',
@@ -402,7 +415,7 @@ export const AdminDashboard: React.FC = () => {
             <div>
               <label style={{ display: 'block', fontSize: '0.8rem', color: '#cbd5e1', marginBottom: '4px' }}>
                 Screen
-                <select required value={screenId} onChange={e => setScreenId(e.target.value)}>
+                <select required disabled={!screens.length} style={{ display: 'block', width: '100%', padding: '10px', margin: '4px 0 12px', borderRadius: '8px', color: '#f5eee3', background: '#171310', border: '1px solid var(--border-glass)' }} value={screenId} onChange={e => setScreenId(e.target.value)}>
                   {screens.map(s => <option key={s.id} value={s.id}>{s.name} ({s.timeZone})</option>)}
                 </select>
               </label>
@@ -447,8 +460,8 @@ export const AdminDashboard: React.FC = () => {
               />
             </div>
 
-            <button type="submit" className="btn btn-primary" style={{ marginTop: '8px' }}>
-              <Plus size={16} /> Schedule Show (With Overlap Check)
+            <button type="submit" disabled={!canSchedule} className="btn btn-primary" style={{ marginTop: '8px' }}>
+              <Plus size={16} /> {scheduling ? 'Scheduling…' : 'Schedule show'}
             </button>
           </form>
         </div>
@@ -804,7 +817,7 @@ export const AdminDashboard: React.FC = () => {
       {/* Movies Catalog Management Table (Update / Delete Movies) */}
       <div className="glass-panel" style={{ padding: '24px', marginTop: '28px' }}>
         <h3 style={{ fontSize: '1.2rem', fontWeight: 700, marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Film size={18} color="#ec4899" /> Movie Catalog Management (Edit & Delete Routes)
+          <Film size={18} color="#ec4899" /> Manage movies
         </h3>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>

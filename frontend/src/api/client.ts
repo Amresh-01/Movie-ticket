@@ -46,6 +46,11 @@ export const apiRequest = async <T = any>(
   }
 
   const data = await response.json().catch(() => null);
+  if (response.status === 401 && token && token === getAuthToken() &&
+      (!endpoint.startsWith('/auth/') || endpoint === '/auth/me')) {
+    removeAuthToken();
+    window.dispatchEvent(new Event('session-expired'));
+  }
   if (!response.ok) {
     // Also accept the previous envelope during staggered frontend/backend deploys.
     return {

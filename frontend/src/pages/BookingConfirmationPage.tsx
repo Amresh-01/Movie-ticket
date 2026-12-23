@@ -120,10 +120,10 @@ export const BookingConfirmationPage: React.FC<BookingConfirmationPageProps> = (
             </div>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#bdb2a4', fontSize: '0.8rem', marginBottom: '4px' }}>
-                <ShieldCheck size={13} /> PAYMENT
+                <ShieldCheck size={13} /> Simulated payment
               </div>
               <div style={{ fontSize: '1rem', fontWeight: 700, color: '#38C98B' }}>
-                ₹{receipt.totalAmount} (PAID)
+                ₹{receipt.totalAmount} · No money was charged
               </div>
             </div>
           </div>

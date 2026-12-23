@@ -12,9 +12,10 @@ interface MovieDetailsPageProps {
   onSelectShow?: (id: string) => void;
 }
 
-export function MovieDetailsPage({ movie: initial, onBack, onSelectShow }: MovieDetailsPageProps) {
+export function MovieDetailsPage({ movie: candidate, onBack, onSelectShow }: MovieDetailsPageProps) {
   const { movieId } = useParams();
   const navigate = useNavigate();
+  const initial = candidate?.id === movieId ? candidate : null;
   const [movie, setMovie] = useState<Movie | null>(initial ?? null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(!initial);

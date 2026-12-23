@@ -6,7 +6,7 @@ import { Navbar } from './components/Navbar';
 import { MovieListPage } from './pages/MovieListPage';
 import { MovieDetailsPage } from './pages/MovieDetailsPage';
 import { ShowBookingPage } from './pages/ShowBookingPage';
-import { BookingConfirmationPage } from './pages/BookingConfirmationPage';
+import { RequireAccount, TicketRoute } from './components/AccountRoutes';
 import { MyBookingsPage } from './pages/MyBookingsPage';
 import { AdminDashboard } from './pages/AdminDashboard';
 import { AuthPage } from './pages/AuthPage';
@@ -18,7 +18,6 @@ const MainLayout: React.FC = () => {
   const location = useLocation();
 
   const [selectedMovie, setSelectedMovie] = useState<Movie | null>(null);
-  const [lastReceipt, setLastReceipt] = useState<BookingReceipt | null>(null);
   const [showAuthModal, setShowAuthModal] = useState<boolean>(false);
   const [selectedCity, setSelectedCity] = useState<string>('New York • Times Square');
 
@@ -46,7 +45,6 @@ const MainLayout: React.FC = () => {
 
   const handleBookingSuccess = (receipt?: BookingReceipt) => {
     if (receipt) {
-      setLastReceipt(receipt);
       navigate(`/booking/confirmation/${receipt.id}`);
     } else {
       navigate('/my-bookings');
@@ -124,52 +122,35 @@ const MainLayout: React.FC = () => {
           {/* Route 4: Confirmed Admission Ticket Pass */}
           <Route
             path="/booking/confirmation/:bookingId"
-            element={
-              lastReceipt ? (
-                <BookingConfirmationPage
-                  receipt={lastReceipt}
-                  onNavigateToBookings={() => navigate('/my-bookings')}
-                  onNavigateToMovies={() => navigate('/')}
-                />
-              ) : (
-                <MyBookingsPage
-                  onExploreMovies={() => navigate('/')}
-                />
-              )
-            }
+            element={<RequireAccount><TicketRoute key={location.pathname} /></RequireAccount>}
           />
 
           {/* Route 5: Customer My Bookings History */}
           <Route
             path="/my-bookings"
             element={
-              <MyBookingsPage
-                onViewConfirmation={(receipt) => {
-                  setLastReceipt(receipt);
-                  navigate(`/booking/confirmation/${receipt.id}`);
-                }}
-                onExploreMovies={() => navigate('/')}
-              />
+              <RequireAccount>
+                <MyBookingsPage
+                  onViewConfirmation={handleBookingSuccess}
+                  onExploreMovies={() => navigate('/')}
+                />
+              </RequireAccount>
             }
           />
 
           {/* Route 6: Admin Dashboard */}
-          <Route path="/admin" element={<AdminDashboard />} />
+          <Route path="/admin" element={<RequireAccount><AdminDashboard /></RequireAccount>} />
 
           {/* Route 7: Dedicated Full-Page Sign In / Sign Up View */}
           <Route path="/auth" element={<AuthPage />} />
           <Route path="/login" element={<AuthPage />} />
 
-          {/* Catch-all redirect to Home */}
-          <Route
-            path="*"
-            element={
-              <MovieListPage
-                onSelectMovie={handleSelectMovie}
-                onSelectShow={handleSelectShow}
-              />
-            }
-          />
+          <Route path="*" element={
+            <section className="cinema-state">
+              <h1>Page not found</h1>
+              <button className="btn btn-primary" onClick={() => navigate('/')}>Browse movies</button>
+            </section>
+          } />
         </Routes>
       </main>
 
