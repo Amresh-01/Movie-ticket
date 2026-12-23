@@ -23,7 +23,7 @@ export function MovieDetailsPage({ movie: initial, onBack, onSelectShow }: Movie
   const reduced = useReducedMotion();
 
   useEffect(() => {
-    if (initial) { setMovie(initial); setLoading(false); return; }
+    if (initial && initial.id === movieId && retry === 0) { setMovie(initial); setLoading(false); return; }
     const controller = new AbortController();
     setLoading(true);
     setError(null);
@@ -65,7 +65,10 @@ export function MovieDetailsPage({ movie: initial, onBack, onSelectShow }: Movie
             </div>
           </section>
           <section className="detail-schedule" aria-labelledby="showtimes-title">
-            <h2 id="showtimes-title">Showtimes</h2>
+            <div className="schedule-heading">
+              <h2 id="showtimes-title">Showtimes</h2>
+              <button className="btn btn-outline" onClick={() => setRetry(value => value + 1)}>Refresh availability</button>
+            </div>
             {dates.length ? (
               <>
                 <div className="detail-dates" aria-label="Show dates">
@@ -73,12 +76,12 @@ export function MovieDetailsPage({ movie: initial, onBack, onSelectShow }: Movie
                 </div>
                 <motion.div key={selected} className="detail-shows" initial={reduced ? false : { opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} transition={timing}>
                   {(groups.get(selected) ?? []).map(show => (
-                    <button key={show.id} className="detail-show" onClick={() => onSelectShow ? onSelectShow(show.id) : navigate('/shows/' + show.id + '/seats')}>
+                    <button key={show.id} className="detail-show" disabled={show.availableSeatsCount === 0} onClick={() => onSelectShow ? onSelectShow(show.id) : navigate('/shows/' + show.id + '/seats')}>
                       <span className="detail-show-time">{new Date(show.startTime).toLocaleTimeString([], { timeZone: show.screen?.timeZone, hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })}</span>
                       {show.screen && <span>{show.screen.name}</span>}
                       <span>₹{show.price} per seat</span>
                       {show.availableSeatsCount !== undefined && <span className="detail-credit">{show.availableSeatsCount} seats available</span>}
-                      <span className="detail-show-action">Choose seats <ArrowRight size={17} /></span>
+                      <span className="detail-show-action">{show.availableSeatsCount === 0 ? 'Currently unavailable' : <>Choose seats <ArrowRight size={17} /></>}</span>
                     </button>
                   ))}
                 </motion.div>

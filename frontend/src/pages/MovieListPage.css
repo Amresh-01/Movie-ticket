@@ -134,14 +134,20 @@
 .catalog-film-link:hover .catalog-film-heading { color: var(--catalog-accent); }
 .catalog-times { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .catalog-times button {
-  min-height: 36px;
-  padding: 4px 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  min-height: 46px;
+  padding: 8px 12px;
   border: 1px solid #514539;
   border-radius: 5px;
   background: transparent;
   color: var(--catalog-paper);
   font: inherit;
-  font-size: .75rem;
+  font-size: .85rem;
   cursor: pointer;
 }
 .catalog-times button:hover { background: #28211c; border-color: var(--catalog-accent); }
@@ -151,3 +157,15 @@
   .catalog-feature > .catalog-art { grid-row: 1; aspect-ratio: 16 / 10; }
   .catalog-feature-copy { gap: 10px; }
 }
+
+.catalog-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 14px;
+  border-top: 1px solid #514539;
+  padding-top: 16px;
+}
+.catalog-next span { width: 100%; color: var(--catalog-muted); font-size: .85rem; }
+.catalog-next strong, .catalog-times strong { color: var(--catalog-accent); }
+.catalog-filters select { max-width: 100%; }
