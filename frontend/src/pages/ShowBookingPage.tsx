@@ -1,3 +1,4 @@
+import { SeatSuggestion } from '../components/SeatSuggestion';
 import { seatSubtotal } from '../utils/money';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { timing } from '../components/Motion';
@@ -138,6 +139,7 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
     setErrorMessage(null);
     const seat = seats.find(item => item.seatId === seatId);
     if (!seat || seat.status === 'HELD' || seat.status === 'BOOKED') return;
+    setPreviewSeatId(null);
     if (selectedSeatIds.includes(seatId)) {
       setSelectedSeatIds(selectedSeatIds.filter((id) => id !== seatId));
     } else {
@@ -391,8 +393,8 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
             borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '0.85rem', color: '#bdb2a4', fontWeight: 600 }}>Auditorium View:</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <span style={{ fontSize: '0.85rem', color: '#bdb2a4', fontWeight: 600 }}>View:</span>
             <button
               onClick={() => {
                 const canvas = document.createElement('canvas');
@@ -416,8 +418,12 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
               <Grid size={14} /> Seat map
             </button>
           </div>
-
-
+          {!selectedSeatIds.length && !activeBookingId && !holding && !seatLoadError && (
+            <SeatSuggestion seats={seats} onChoose={ids => {
+              setSelectedSeatIds(ids);
+              setPreviewSeatId(ids[0]);
+            }} />
+          )}
         </div>
 
         {viewMode === '3D' ? (
@@ -430,7 +436,7 @@ export const ShowBookingPage: React.FC<ShowBookingPageProps> = ({
             movieTitle={show.movieTitle}
             moviePosterUrl={show.posterUrl || movie?.posterUrl || null}
             seatPrice={show.price}
-            externalPreviewSeatId={previewSeatId}
+            externalPreviewSeatId={previewSeatId && selectedSeatIds.includes(previewSeatId) ? previewSeatId : null}
             onResetExternalPreview={() => setPreviewSeatId(null)}
             onFallback={() => { setViewMode('2D'); setErrorMessage('3D view is unavailable. Continue with the seat map.'); }}
           /></Suspense></ViewerFallback>

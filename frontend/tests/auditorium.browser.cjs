@@ -64,6 +64,16 @@ async function main() {
    await page.goto('http://127.0.0.1:4179/shows/fixture/seats');
    const a1=page.getByRole('button',{name:'Seat A1, Available',exact:true});
    await a1.waitFor();
+   const party = page.getByLabel('Party size');
+   await party.selectOption('6');
+   await page.getByText(/No seats together/).waitFor({timeout:4000});
+   await party.selectOption('2');
+   const pair = page.getByRole('button',{name:'Select F4, F5',exact:true});
+   if(mobile) await pair.tap();else await pair.click();
+   await page.getByText('₹300.00',{exact:true}).waitFor({timeout:4000});
+   assert.equal(heldIds.length,0);
+   for(const n of [4,5]) await page.getByRole('button',{name:'Seat F'+n+', Selected'}).click();
+   report.push('Adjacent pair selection, total, no hold and no cross-aisle suggestion passed');
    assert.equal(await page.getByRole('button',{name:'Seat A10, Booked',exact:true}).isDisabled(),true);
    if(mobile) await a1.tap();else await a1.click();
    await page.getByText('₹150.00',{exact:true}).waitFor();
@@ -99,7 +109,7 @@ async function main() {
     if (!(await page.getByRole('button',{name:'Deselect seat',exact:true}).count())) {
       await page.getByRole('button',{name:'Select seat',exact:true}).click();
     }
-    await page.getByRole('button',{name:'Preview view',exact:true}).click();
+    await page.getByRole('button',{name:'View from this seat',exact:true}).click();
     await page.getByRole('button',{name:'Back to overview',exact:true}).waitFor();
     await page.getByRole('button',{name:'Skip transition',exact:true}).click();
     await page.waitForTimeout(1000);
@@ -119,7 +129,7 @@ async function main() {
     await page.screenshot({path:path.join(output,'desktop-auditorium.png'),fullPage:true});
     // Interrupt an unfinished preview with overview, then repeat across polls.
     for (let i=0;i<3;i++) {
-      await page.getByRole('button',{name:'Preview view',exact:true}).click();
+      await page.getByRole('button',{name:'View from this seat',exact:true}).click();
       await page.getByRole('button',{name:'Back to overview',exact:true}).click();
       await page.getByRole('button',{name:'Skip transition',exact:true}).click();
       await page.waitForTimeout(150);
@@ -209,7 +219,7 @@ async function main() {
     await page.waitForFunction(() => document.querySelector('[aria-label="Choose a seat in 3D"]')?.value);
     assert.notEqual(await page.getByRole('combobox',{name:'Choose a seat in 3D'}).inputValue(),'');
     await page.screenshot({path:path.join(output,'mobile-auditorium.png'),fullPage:true});
-    await page.getByRole('button',{name:'Preview view',exact:true}).tap();
+    await page.getByRole('button',{name:'View from this seat',exact:true}).tap();
     await page.getByRole('button',{name:'Back to overview',exact:true}).waitFor();
     await page.waitForTimeout(800);
     await page.screenshot({path:path.join(output,'mobile-preview.png'),fullPage:true});
