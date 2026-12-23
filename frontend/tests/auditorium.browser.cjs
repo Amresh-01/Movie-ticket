@@ -44,6 +44,7 @@ async function main() {
    await page.route('**/api/**',async route=>{
     const url=new URL(route.request().url());let status=200;let data;
     if(url.pathname.endsWith('/auth/me'))data={user:{id:'customer',name:'Fixture customer',email:'fixture@example.test',role:'CUSTOMER'}};
+    else if(url.pathname.endsWith('/ticket'))data={png:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',pdf:'JVBERi0='};
     else if(url.pathname.endsWith('/seats')){
       if(holdDeadline && Date.now() >= holdDeadline) seats.forEach(s=>{if(s.status==='HELD_BY_YOU')s.status='AVAILABLE';});
       data={show,seats};
@@ -192,6 +193,9 @@ async function main() {
     await page.getByRole('heading',{name:'Booking Confirmed!',exact:true}).waitFor();
     await page.getByText('Seat A3',{exact:true}).waitFor();
     await page.screenshot({path:path.join(output,'desktop-confirmation.png'),fullPage:true});
+    const download = page.getByRole('link',{name:'Download ticket PDF'});
+    await download.waitFor({timeout:5000});
+    assert.match(await download.getAttribute('href'),/^data:application\/pdf;base64,JVBER/);
     report.push('Successful simulated payment displays the server-confirmed seat on the ticket');
    }
    if(mobile) {

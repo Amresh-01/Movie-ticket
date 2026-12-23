@@ -1,3 +1,4 @@
+import { TicketPass } from '../components/TicketPass';
 import React from 'react';
 import { Reveal } from '../components/Motion';
 import type { BookingReceipt } from '../types';
@@ -123,7 +124,7 @@ export const BookingConfirmationPage: React.FC<BookingConfirmationPageProps> = (
                 <ShieldCheck size={13} /> PAYMENT
               </div>
               <div style={{ fontSize: '1rem', fontWeight: 700, color: '#38C98B' }}>
-                ₹{receipt.totalAmount} (PAID)
+                ₹{receipt.totalAmount} (simulated)
               </div>
             </div>
           </div>
@@ -134,7 +135,7 @@ export const BookingConfirmationPage: React.FC<BookingConfirmationPageProps> = (
           <div className="ticket-divider-line" />
         </div>
 
-        {/* Ticket Stub Footer: Reserved Seats & Barcode */}
+        {/* Ticket Stub Footer: Reserved seats and QR */}
         <div style={{ padding: '20px 28px 24px', background: 'rgba(15, 19, 28, 0.6)' }}>
           <div style={{ marginBottom: '14px' }}>
             <span style={{ fontSize: '0.8rem', color: '#bdb2a4', textTransform: 'uppercase', fontWeight: 700 }}>
@@ -159,8 +160,7 @@ export const BookingConfirmationPage: React.FC<BookingConfirmationPageProps> = (
               ))}
             </div>
           </div>
-
-
+          <TicketPass key={receipt.id} id={receipt.id} />
         </div>
       </div>
 

@@ -1,3 +1,5 @@
+import { config } from '../config/env';
+import { emailPass } from './ticket';
 import { availability, expire, expireHolds, lockBooking } from './availability';
 import { BookingStatus, PaymentStatus } from '@prisma/client';
 import prisma from '../utils/db';
@@ -126,7 +128,7 @@ export class BookingService {
 
   static async simulatePayment({ bookingId, userId, paymentStatus, key }: SimulatePaymentParams) {
     if (key !== undefined && (!key.trim() || key.length > 200)) throw new ApiError(400, 'Invalid idempotency key');
-    const receipt = await prisma.$transaction(async tx => {
+    const payment = await prisma.$transaction(async tx => {
       await lockBooking(tx, bookingId);
       const booking = await tx.booking.findUnique({ where: { id: bookingId }, include: {
         show: { include: { movie: true } }, snapshots: true,
@@ -137,7 +139,7 @@ export class BookingService {
         const attempt = await tx.paymentAttempt.findUnique({ where: { bookingId_key: { bookingId, key } } });
         if (attempt) {
           if (attempt.outcome !== paymentStatus) throw new ApiError(409, 'Key already used for another outcome');
-          return attempt.receipt;
+          return { receipt: attempt.receipt, notify: false };
         }
       }
       const now = new Date();
@@ -165,10 +167,13 @@ export class BookingService {
       } : { bookingId, status: 'PAYMENT_FAILED', message: 'Payment failed. Retry before the hold expires.',
         holdExpiresAt: booking.holdExpiresAt.toISOString(), remainingSeconds: Math.floor((booking.holdExpiresAt.getTime()-now.getTime())/1000) };
       if (key) await tx.paymentAttempt.create({ data: { bookingId, key, outcome: paymentStatus, receipt: JSON.parse(JSON.stringify(result)) } });
-      return result;
+      return { receipt: result, notify: paymentStatus === 'SUCCESS' };
     });
-    if (!receipt) throw new ApiError(410, 'Seat hold expired', [], 'HOLD_EXPIRED');
-    return receipt;
+    if (!payment) throw new ApiError(410, 'Seat hold expired', [], 'HOLD_EXPIRED');
+    if (payment.notify && config.ticketEmailEnabled) {
+      void emailPass(bookingId, userId).catch(() => console.warn('Ticket email failed', { bookingId }));
+    }
+    return payment.receipt;
   }
 
   static async releaseHold(bookingId: string, userId: string) {
