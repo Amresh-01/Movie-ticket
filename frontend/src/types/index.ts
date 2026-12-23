@@ -11,6 +11,7 @@ export interface ShowBrief {
   id: string;
   movieId: string;
   screenId: string;
+  screen?: { name: string; timeZone: string };
   startTime: string;
   endTime: string;
   price: string;

@@ -1,12 +1,9 @@
+import { refreshDemoShows } from './services/demoShows';
 import { expireHolds } from './services/availability';
 import { createApp } from './app';
 import { config } from './config/env';
 
 const app = createApp();
-
-app.listen(config.port, () => {
-  console.log(`🚀 Cinema Booking API server running on http://localhost:${config.port}`);
-});
 
 async function sweep() {
   try { await expireHolds(); }
@@ -14,3 +11,13 @@ async function sweep() {
   finally { setTimeout(sweep, 30000).unref(); }
 }
 void sweep();
+
+async function renewDemoSchedule() {
+  try { await refreshDemoShows(); }
+  catch { console.error('Demo schedule refresh failed'); }
+  finally { setTimeout(renewDemoSchedule, 6 * 60 * 60 * 1000).unref(); }
+}
+// A sleeping instance may wake after the entire schedule has elapsed.
+void renewDemoSchedule().then(() => {
+  app.listen(config.port, () => console.log('Cinema API listening on port', config.port));
+});

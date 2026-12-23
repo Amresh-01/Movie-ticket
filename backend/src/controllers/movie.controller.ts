@@ -18,6 +18,7 @@ export const getMovies = asyncHandler(async (req: Request, res: Response) => {
           },
         },
         include: {
+          screen: { select: { name: true, timeZone: true } },
           showSeats: {
             select: {
               bookingId: true,
@@ -69,6 +70,7 @@ export const getMovieById = asyncHandler(async (req: Request, res: Response) => 
           },
         },
         include: {
+          screen: { select: { name: true, timeZone: true } },
           showSeats: {
             select: {
               bookingId: true,
