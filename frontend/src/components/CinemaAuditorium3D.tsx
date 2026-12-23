@@ -213,10 +213,30 @@ function Screen() {
     const canvas = document.createElement('canvas');
     canvas.width = 1024; canvas.height = 384;
     const context = canvas.getContext('2d')!;
-    context.fillStyle = '#e4d8c2'; context.fillRect(0, 0, 1024, 384);
-    context.fillStyle = '#493a2c'; context.textAlign = 'center'; context.font = '48px Georgia';
-    context.fillText('CineSpot', 512, 185);
-    context.font = '20px sans-serif'; context.fillText('Screen view', 512, 228);
+    // A single static landscape gives the curved screen a clear horizon.
+    const sky = context.createLinearGradient(0, 0, 0, 340);
+    sky.addColorStop(0, '#394965');
+    sky.addColorStop(.54, '#db8871');
+    sky.addColorStop(.82, '#ffda90');
+    sky.addColorStop(1, '#a5675a');
+    context.fillStyle = sky;
+    context.fillRect(0, 0, 1024, 384);
+    context.fillStyle = '#ffedbf';
+    context.beginPath();
+    context.arc(635, 207, 66, 0, Math.PI * 2);
+    context.fill();
+    ['#a05b54', '#653f48', '#352839', '#1b1929'].forEach((shade, layer) => {
+      context.fillStyle = shade;
+      context.beginPath();
+      context.moveTo(0, 384);
+      for (let x = 0; x <= 1024; x += 4) {
+        const t = x + 147 * layer;
+        const ridge = 23 * Math.sin(t / 68) + 7 * Math.sin(t / 17) + 3 * Math.cos(t / 5);
+        context.lineTo(x, 239 + layer * 38 - Math.abs(x - 560) * .18 + ridge);
+      }
+      context.lineTo(1024, 384);
+      context.fill();
+    });
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     return texture;
@@ -236,7 +256,8 @@ function Screen() {
 function Room({ layout, bounds }: { layout: AuditoriumSeat[]; bounds: { width: number; depth: number; height: number } }) {
   const rows = [...new Map(layout.map(seat => [seat.row, seat])).values()];
   return <>
-    <ambientLight intensity={1.3} />
+    <hemisphereLight args={['#fff1e0', '#775041', 1.25]} />
+    <pointLight position={[0, 3, -6.8]} color="#ffd7aa" intensity={44} distance={15} />
     <directionalLight position={[0, 9, -4]} intensity={2.2} color="#ffe4c0" />
     <mesh position={[0, -.15, (bounds.depth - 8) / 2]}>
       <boxGeometry args={[bounds.width * 2 + 6, .2, bounds.depth + 16]} /><meshStandardMaterial color="#171411" />
@@ -246,7 +267,7 @@ function Room({ layout, bounds }: { layout: AuditoriumSeat[]; bounds: { width: n
         <boxGeometry args={[bounds.width * 2 + 2, row.y + .1, 1.34]} /><meshStandardMaterial color="#29221d" roughness={1} />
       </mesh>
       {[-.46, .46].map(x => <mesh key={x} position={[x, row.y + .065, row.z]}>
-        <boxGeometry args={[.025, .018, 1.2]} /><meshBasicMaterial color="#bb8e54" />
+        <boxGeometry args={[.025, .018, 1.2]} /><meshBasicMaterial color="#efb56c" />
       </mesh>)}
     </group>)}
     {[-1, 1].map(side => <mesh key={side} position={[side * (bounds.width + 3), 5, 0]}>
@@ -314,7 +335,7 @@ export function CinemaAuditorium3D({ seats, selectedSeatIds, onToggleSeat, maxSe
       <button className="btn btn-outline" disabled={!current || !!preview || current.status === 'HELD' || current.status === 'BOOKED'} onClick={() => current && select(current)}>
         {current && selectedSeatIds.includes(current.seatId) ? 'Deselect seat' : 'Select seat'}
       </button>
-      <button className="btn btn-primary" disabled={!current || !!preview || !selectedSeatIds.includes(current.seatId)} onClick={() => { setPreviewId(current!.seatId); setSkip(false); setMoving(true); }}>Preview view</button>
+      <button className="btn btn-primary" disabled={!current || !!preview || !selectedSeatIds.includes(current.seatId)} onClick={() => { setPreviewId(current!.seatId); setSkip(false); setMoving(true); }}>View from this seat</button>
     </div>
     <p role="status" aria-live="polite">{message}</p>
   </section>;

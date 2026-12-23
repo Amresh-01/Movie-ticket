@@ -1,0 +1,18 @@
+.seat-suggestion, .seat-suggestion label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  color: #d4c6b6;
+  font-size: .92rem;
+}
+.seat-suggestion select, .seat-suggestion .btn {
+  min-height: 44px;
+  background: #211c18;
+  color: #f0c088;
+  border: 1px solid #66523e;
+  border-radius: 8px;
+  padding: 8px 12px;
+  white-space: normal;
+}
+.seat-suggestion .btn:hover { background: #352a23; }
